@@ -1,0 +1,63 @@
+// All sound is synthesised here: engine, effects and a small generative score per line.
+import { rng } from './track.js';
+export class Sound {
+  constructor() { this.on = { music: true, sfx: true }; }
+  start() {
+    if (this.c) { if (this.c.state !== 'running') this.c.resume?.().catch(() => {}); return; }
+    const A = window.AudioContext || window.webkitAudioContext; if (!A) return;
+    const c = this.c = new A(); c.resume?.().catch(() => {});
+    const lim = c.createDynamicsCompressor(); lim.connect(c.destination);
+    this.fx = c.createGain(); this.mu = c.createGain(); this.fx.connect(lim); this.mu.connect(lim); this.levels();
+    const nb = this.noise = c.createBuffer(1, c.sampleRate, c.sampleRate), d = nb.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    this.eg = c.createGain(); this.eg.gain.value = 0; this.ef = c.createBiquadFilter(); this.ef.type = 'lowpass'; this.eo = [0, 1].map(i => { const o = c.createOscillator(); o.type = i ? 'triangle' : 'sawtooth'; o.connect(this.ef); o.start(); return o; });
+    const w = c.createBufferSource(); w.buffer = nb; w.loop = true; this.wf = c.createBiquadFilter(); this.wf.type = 'bandpass'; this.wg = c.createGain(); this.wg.gain.value = 0; w.connect(this.wf).connect(this.wg).connect(this.fx); w.start();
+    this.ef.connect(this.eg).connect(this.fx); this.next = 0; this.i = 0; this.song(0);
+  }
+  levels() { if (!this.c) return; this.fx.gain.value = this.on.sfx ? .55 : 0; this.mu.gain.value = this.on.music ? .3 : 0; }
+  engine(v, boost, live) {
+    if (!this.c) return; const t = this.c.currentTime, f = 44 + v * .72 + (boost ? 26 : 0);
+    this.eo[0].frequency.setTargetAtTime(f, t, .08); this.eo[1].frequency.setTargetAtTime(f * 1.505, t, .08); this.ef.frequency.setTargetAtTime(220 + v * 6, t, .1);
+    this.eg.gain.setTargetAtTime(live ? .1 : 0, t, .1); this.wf.frequency.setTargetAtTime(400 + v * 14, t, .1); this.wg.gain.setTargetAtTime(live ? v * .0011 * (boost ? 1.8 : 1) : 0, t, .1);
+  }
+  tone(f0, f1, d, type = 'square', g = .2, at = 0, out = this.fx) { const c = this.c, t = (at || c.currentTime), o = c.createOscillator(), a = c.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + d); a.gain.setValueAtTime(g, t); a.gain.exponentialRampToValueAtTime(.0008, t + d); o.connect(a).connect(out); o.start(t); o.stop(t + d + .02); }
+  hiss(d, f, g, type = 'lowpass', at = 0, out = this.fx) { const c = this.c, t = at || c.currentTime, s = c.createBufferSource(), q = c.createBiquadFilter(), a = c.createGain(); s.buffer = this.noise; q.type = type; q.frequency.setValueAtTime(f, t); if (type === 'lowpass') q.frequency.exponentialRampToValueAtTime(60, t + d); a.gain.setValueAtTime(g, t); a.gain.exponentialRampToValueAtTime(.0008, t + d); s.connect(q).connect(a).connect(out); s.start(t, Math.random() * .5); s.stop(t + d + .02); }
+  play(e) {
+    if (!this.c || !this.on.sfx) return; const n = this.c.currentTime;
+    switch (e.t) {
+      case 'star': this.combo = n - (this.last || 0) < .6 ? Math.min(12, (this.combo || 0) + 1) : 0; this.last = n; this.tone(660 * 2 ** ([0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24, 26, 28][this.combo] / 12), 660 * 2 ** ([0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24, 26, 28][this.combo] / 12), .16, 'triangle', .3); break;
+      case 'shot': this.tone(980, 260, .09, 'square', .07); break;
+      case 'hit': this.tone(340, 180, .06, 'square', .12); break;
+      case 'boom': this.hiss(e.big === 2 ? 1.4 : .45, e.big === 2 ? 1800 : 2600, e.big === 2 ? .9 : .5); this.tone(150, 32, .35, 'sine', .5); break;
+      case 'boost': this.hiss(.7, 5200, .3); this.tone(160, 720, .45, 'sawtooth', .12); break;
+      case 'jump': this.tone(220, 520, .3, 'triangle', .22); break;
+      case 'land': this.tone(120, 40, .18, 'sine', .5); break;
+      case 'bolt': this.tone(520, 140, .22, 'sawtooth', .09); break;
+      case 'pulse': this.tone(70, 900, .5, 'sawtooth', .2); this.hiss(.9, 6000, .4); break;
+      case 'hurt': this.hiss(.3, 1400, .6); this.tone(200, 60, .3, 'square', .2); break;
+      case 'wreck': case 'fall': this.tone(420, 40, .9, 'sawtooth', .2); break;
+      case 'warn': for (let i = 0; i < 4; i++) this.tone(i % 2 ? 392 : 523, i % 2 ? 392 : 523, .22, 'square', .12, n + i * .24); break;
+      case 'tick': this.tone(440, 440, .14, 'triangle', .35); break;
+      case 'low': this.tone(880, 880, .08, 'square', .12); break;
+      case 'go': this.tone(880, 880, .4, 'triangle', .4); break;
+      case 'done': [0, 4, 7, 12, 16].forEach((k, i) => this.tone(440 * 2 ** (k / 12), 440 * 2 ** (k / 12), .35, 'triangle', .3, n + i * .1)); break;
+      case 'fail': [0, -3, -7].forEach((k, i) => this.tone(330 * 2 ** (k / 12), 330 * 2 ** (k / 12), .4, 'triangle', .3, n + i * .18)); break;
+      case 'ui': this.tone(520, 640, .06, 'triangle', .2); break;
+      case 'buy': [0, 7, 12].forEach((k, i) => this.tone(520 * 2 ** (k / 12), 520 * 2 ** (k / 12), .18, 'triangle', .25, n + i * .07)); break;
+    }
+  }
+  song(line) {
+    const r = rng(9001 + line * 77), scale = [[0, 2, 3, 7, 10], [0, 1, 5, 7, 8], [0, 2, 4, 7, 9], [0, 3, 5, 6, 10]][line];
+    const pick = () => scale[r() * 5 | 0];
+    this.s = { bpm: [126, 132, 120, 138][line], root: [45, 43, 48, 41][line], prog: [0, 0, scale[2] === 3 ? 3 : -2, scale[3] - 12 + 5 * (line % 2)], bass: Array.from({ length: 16 }, (_, i) => i % 4 === 0 ? 0 : r() < .45 ? pick() : null), arp: Array.from({ length: 32 }, (_, i) => r() < .55 ? pick() + 12 * (1 + (r() * 2 | 0)) : null), kick: Array.from({ length: 16 }, (_, i) => i % 4 === 0 || (i > 9 && r() < .2)), line };
+  }
+  tick(energy = 1) {
+    if (!this.c || !this.on.music || this.c.state !== 'running') return; const c = this.c, s = this.s, d = 60 / s.bpm / 4; if (this.next < c.currentTime - .3) this.next = c.currentTime + .05;
+    while (this.next < c.currentTime + .14) {
+      const i = this.i++, t = this.next, b = i % 16, bar = i / 16 | 0, tr = s.prog[(bar >> 1) % 4], hz = n => 440 * 2 ** ((n - 69) / 12); this.next += d;
+      if (s.bass[b] !== null) this.tone(hz(s.root - 12 + tr + s.bass[b]), hz(s.root - 12 + tr + s.bass[b]) * .995, d * 1.7, 'sawtooth', .22, t, this.mu);
+      const a = s.arp[i % 32]; if (a !== null && bar % 8 > 1) this.tone(hz(s.root + 12 + tr + a), hz(s.root + 12 + tr + a), d * 2.2, 'triangle', .2, t, this.mu);
+      if (energy > .5) { if (s.kick[b]) this.tone(140, 38, .16, 'sine', .75, t, this.mu); if (b % 8 === 4) this.hiss(.14, 1800, .35, 'bandpass', t, this.mu); if (b % 2) this.hiss(.035, 8000, .16, 'highpass', t, this.mu); }
+      if (b === 0 && bar % 2 === 0) for (const k of [0, 7, 12 + (s.line === 2 ? 4 : 3)]) this.tone(hz(s.root + 12 + tr + k), hz(s.root + 12 + tr + k), d * 26, 'sine', .07, t, this.mu);
+    }
+  }
+}

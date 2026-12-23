@@ -1,0 +1,26 @@
+// Real-input checks: touch, keyboard, pause, win flow, purchase, save.
+import { chromium } from 'playwright';
+const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const cx = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }), pg = await cx.newPage(), out = process.argv[2]; const errs = []; pg.on('pageerror', e => errs.push(e.message));
+const ok = (n, v) => { console.log(v ? 'ok  ' : 'FAIL', n); if (!v) process.exitCode = 1; };
+const ev = f => pg.evaluate(f);
+await pg.goto('file://' + process.cwd() + '/dist/index.html'); await pg.waitForTimeout(800); await pg.screenshot({ path: out + '/p-title.png' });
+ok('starts with only the capsule', await ev(() => __bl.save.owned.join() === 'pip' && __bl.save.open === 1));
+await pg.tap('#title .hot'); await pg.screenshot({ path: out + '/p-map.png' });
+ok('19 stages locked', await pg.locator('.stn.lock').count() === 19);
+await pg.tap('#go'); await pg.waitForFunction(() => __bl.race.state === 'race', null, { timeout: 40000 });
+const u0 = await ev(() => __bl.race.p.u), cdp = await cx.newCDPSession(pg);
+const T = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts });
+await T('touchStart', [{ x: 100, y: 600, id: 1 }]); await T('touchMove', [{ x: 170, y: 600, id: 1 }]); await pg.waitForFunction(u => __bl.race.p.u > u + 1.5, u0, { timeout: 15000 }).then(() => ok('drag right steers right', true), () => ok('drag right steers right', false));
+await T('touchStart', [{ x: 170, y: 600, id: 1 }, { x: 330, y: 745, id: 2 }]); await pg.waitForTimeout(500);
+ok('steer and fire together', await ev(() => __bl.inp.fire && __bl.inp.steer > .5)); await pg.screenshot({ path: out + '/p-race.png' });
+await T('touchEnd', []); await pg.waitForTimeout(300); ok('release stops both', await ev(() => !__bl.inp.fire && Math.abs(__bl.inp.steer) < .1));
+await pg.tap('#bpause'); const t1 = await ev(() => __bl.race.time); await pg.waitForTimeout(400); ok('pause freezes the clock', t1 === await ev(() => __bl.race.time)); await pg.tap('#resume');
+await pg.keyboard.down('ArrowLeft'); await pg.waitForTimeout(700); ok('keyboard steers', await ev(() => __bl.inp.steer < -.5)); await pg.keyboard.up('ArrowLeft');
+await ev(() => { const r = __bl.race; let k = 0; while (r.state === 'race' && k++ < 20000) r.step(1 / 90, __bl.autopilot(r)); });
+await pg.waitForSelector('#over.on', { timeout: 40000 }); await pg.screenshot({ path: out + '/p-over.png' });
+ok('win unlocks stage 2 and banks stars', await ev(() => __bl.save.open === 2 && __bl.save.bank > 80));
+await pg.tap('[data-a=hangar]'); await pg.tap('#nextc'); await pg.waitForTimeout(400); await pg.tap('#pick'); await pg.waitForTimeout(300); ok('wings can be bought after stage 1', await ev(() => __bl.save.craft === 'finch')); await pg.screenshot({ path: out + '/p-hangar.png' });
+const bank = await ev(() => __bl.save.bank); await pg.tap('[data-up=engine]'); ok('upgrade bought', await ev(() => __bl.save.up.engine) === (bank >= 20 ? 1 : 0));
+await pg.reload(); await pg.waitForTimeout(400); ok('progress survives reload', await ev(() => __bl.save.craft === 'finch' && __bl.save.open === 2));
+ok('no script errors ' + errs, !errs.length); await b.close();
