@@ -1,6 +1,6 @@
 # Borelight
 
-An original arcade tunnel racer for iPhone and iPad: 20 stages, five craft, five upgrade tracks.
+An original arcade tunnel racer for iPhone and iPad: 20 stages, five craft, seven upgrade tracks.
 
 Flat-shaded polygon look. You start in a bare capsule: upgrades bolt visible parts onto it, and clearing stages 3, 8, 13 and 18 awards new wings.
 

@@ -89,7 +89,7 @@ export class Race {
     // Pickups
     if (p.h < 1.6 + g.lift) {
       for (const o of this.stars) if (!o.got && o.s > s0 - 1.5 && o.s <= p.s + 1.5 && Math.abs(this.du(p.u, o.u, g)) < 2.6) {
-        o.got = true; this.gotStars++; p.pulse = Math.min(1, p.pulse + .035); this.emit('star', { s: o.s, u: o.u });
+        o.got = true; this.gotStars++; p.pulse = Math.min(1, p.pulse + .035 * st.charge); this.emit('star', { s: o.s, u: o.u });
       }
       for (const o of track.pads) if (o.s + 6 > s0 && o.s - 6 <= p.s && Math.abs(this.du(p.u, o.u, g)) < 3.6) {
         if (p.boost < st.boost - .3) this.emit('boost'); p.boost = st.boost;
@@ -101,13 +101,19 @@ export class Race {
     // Weapons
     if (inp.fire && p.cd <= 0) {
       p.cd = 1 / st.rate; const n = st.guns > 1 ? 2 : 1;
-      for (let i = 0; i < n; i++) this.shots.push({ s: p.s + 3, u: p.u + (n > 1 ? (i ? 1.3 : -1.3) : 0), h: p.h + .8, life: .55, dmg: st.dmg / n });
+      for (let i = 0; i < n; i++) this.shots.push({ s: p.s + 3, u: p.u + (n > 1 ? (i ? 1.3 : -1.3) : 0), h: p.h + .8, life: .55, dmg: st.dmg / n, pierce: st.pierce });
+      if (st.fan) for (const d of [-1, 1]) this.shots.push({ s: p.s + 3, u: p.u + d, uv: d * 16, h: p.h + .8, life: .45, dmg: st.dmg * .4 });
       this.emit('shot');
+    }
+    p.sk = (p.sk || 0) - dt;
+    if (st.seek && inp.fire && p.sk <= 0) {
+      const near = this.enemies.filter(e => !e.dead && e.s > p.s + 8 && e.s < p.s + 130).sort((a, b) => a.s - b.s);
+      if (near.length) { p.sk = st.seekCd; for (let i = 0; i < st.seek; i++) this.shots.push({ s: p.s + 2, u: p.u + (i - (st.seek - 1) / 2) * 2.4, h: p.h + 1, life: 1.3, dmg: 1.6, tgt: near[i % near.length] }); this.emit('seek'); }
     }
     if (inp.pulse && p.pulse >= 1) {
       p.pulse = 0; this.emit('pulse'); this.bolts.length = 0;
-      for (const e of this.enemies) if (e.s > p.s - 10 && e.s < p.s + 320) this.damage(e, 14);
-      for (const o of this.shutters) if (o.hp > 0 && o.s > p.s && o.s < p.s + 260) { o.hp = 0; this.emit('boom', { s: o.s, u: o.u, big: 0 }); }
+      for (const e of this.enemies) if (e.s > p.s - 10 && e.s < p.s + st.reach + 60) this.damage(e, 14);
+      for (const o of this.shutters) if (o.hp > 0 && o.s > p.s && o.s < p.s + st.reach) { o.hp = 0; this.emit('boom', { s: o.s, u: o.u, big: 0 }); }
     }
     this.world(dt);
   }
@@ -130,7 +136,7 @@ export class Race {
   damage(e, d) {
     if (e.dead) return; e.hp -= d; e.flash = .1;
     if (e.hp <= 0) {
-      e.dead = true; const k = DRONES[e.kind]; this.kills++; this.bonus += k.stars; this.p.pulse = Math.min(1, this.p.pulse + .07);
+      e.dead = true; const k = DRONES[e.kind]; this.kills++; this.bonus += k.stars; this.p.pulse = Math.min(1, this.p.pulse + .07 * this.st.charge);
       this.emit('boom', { s: e.s, u: e.u, big: e.kind === 'B' ? 2 : 1, stars: k.stars });
       if (e.kind === 'B') { this.bolts.length = 0; this.emit('boss'); }
     } else this.emit('hit', { s: e.s, u: e.u });
@@ -170,13 +176,15 @@ export class Race {
       if (e.s < p.s - 25 || e.s > p.s + 520) e.gone = true;
     }
     for (const b of this.shots) {
-      const s0 = b.s; b.s += (p.v + 230) * dt; b.life -= dt; track.scalar(b.s, f);
+      const s0 = b.s; b.s += (p.v + (b.tgt ? 120 : 230)) * dt; b.life -= dt; track.scalar(b.s, f);
       let best = null, bd = 6.5;
       for (const e of this.enemies) if (!e.dead && e.s > s0 - 2) { const d = Math.abs(this.du(e.u, b.u, f)); if (d < bd && e.s < b.s + 90) { bd = d; best = e; } }
-      if (best) b.u += clamp(this.du(best.u, b.u, f), -1, 1) * 26 * dt;
+      if (b.tgt) { if (b.tgt.dead || b.tgt.gone) b.tgt = null; else best = b.tgt; }
+      if (b.uv) b.u += b.uv * dt;
+      if (best) b.u += clamp(this.du(best.u, b.u, f), -1, 1) * (b.tgt ? 75 : b.uv ? 0 : 26) * dt;
       b.h += ((best ? best.h : 1) - b.h) * dt * 6;
       if (f.round) b.u = wrap(b.u, FULL);
-      for (const e of this.enemies) if (!e.dead && e.s > s0 - 2 && e.s < b.s + 2 && Math.abs(this.du(e.u, b.u, f)) < DRONES[e.kind].size + .5) { this.damage(e, b.dmg); b.life = 0; break; }
+      for (const e of this.enemies) if (!e.dead && e !== b.last && e.s > s0 - 2 && e.s < b.s + 2 && Math.abs(this.du(e.u, b.u, f)) < DRONES[e.kind].size + .5) { this.damage(e, b.dmg); b.last = e; if (!b.pierce) { b.life = 0; break; } }
       if (b.life > 0) for (const o of this.shutters) if (o.hp > 0 && o.s > s0 && o.s <= b.s && Math.abs(this.du(o.u, b.u, f)) < 4) {
         o.hp -= b.dmg; b.life = 0; o.flash = this.clock;
         if (o.hp <= 0) { this.emit('boom', { s: o.s, u: o.u, big: 0 }); } else this.emit('hit', { s: o.s, u: o.u }); break;

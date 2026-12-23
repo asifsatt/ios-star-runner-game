@@ -1,7 +1,7 @@
 import { STAGES, CRAFT, craftStats } from '../src/data.js';
 import { Race, autopilot } from '../src/sim.js';
 import { GAPS } from '../src/track.js';
-const up = n => ({ engine: n, grip: n, cannon: n, hull: n, boost: n });
+const up = n => ({ engine: n, grip: n, cannon: n, hull: n, boost: n, seeker: n, pulse: n });
 const run = (st, craft, u) => { const r = new Race(st, craftStats(CRAFT[craft], up(u))); let n = 0; while ((r.state === 'race' || r.state === 'count') && n++ < 40000) { r.step(1 / 90, autopilot(r)); r.ev.length = 0; } return r; };
 let T = 0, L = 0, bad = 0;
 for (const st of STAGES) {

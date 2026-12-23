@@ -53,7 +53,9 @@ export const CRAFT = [
 export const UPGRADES = [
   { id: 'engine', name: 'Engine', what: 'Top speed' },
   { id: 'grip', name: 'Thrusters', what: 'Steering' },
-  { id: 'cannon', name: 'Cannon', what: 'Fire rate and damage' },
+  { id: 'cannon', name: 'Cannon', what: 'Level 2 fans out, level 4 pierces' },
+  { id: 'seeker', name: 'Seeker darts', what: 'Home in while you hold Fire' },
+  { id: 'pulse', name: 'Pulse coil', what: 'Faster charge, longer reach' },
   { id: 'hull', name: 'Hull', what: 'Shield cells' },
   { id: 'boost', name: 'Booster', what: 'Boost length' },
 ];
@@ -64,5 +66,7 @@ export function craftStats(craft, up) {
     speed: craft.speed * (1 + .025 * up.engine), grip: craft.grip * (1 + .06 * up.grip), glide: craft.glide,
     guns: craft.guns, rate: 4.5 + .7 * up.cannon, dmg: 1 + .2 * up.cannon + .15 * (craft.guns - 1),
     shield: craft.shield + Math.ceil(up.hull / 2) + (up.hull === 5 ? 1 : 0), boost: 1.3 + .25 * up.boost,
+    fan: up.cannon >= 2, pierce: up.cannon >= 4,
+    seek: Math.ceil((up.seeker || 0) / 2), seekCd: 3.2 - .35 * (up.seeker || 0), charge: 1 + .15 * (up.pulse || 0), reach: 260 + 25 * (up.pulse || 0),
   };
 }

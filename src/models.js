@@ -79,6 +79,9 @@ export function buildCraft(id, up = {}) {
   if (E) { const r = .13 + .04 * E, x = .74, y = -.34; for (const sd of [1, -1]) { g.add(M(box(r * 2.4, r * 2.4, .7 + E * .2), trim, x * sd, y, -1.1)); jet(x * sd, y, -1.65 - E * .1, r); } }
   if (G) { g.add(both(plate([[0, .35], [.3 + .16 * G, -.25], [.3 + .16 * G, -.6], [0, -.5]], .07), body, .45, -.5, -.6, -.8)); if (G > 1) g.add(both(plate([[0, .25], [.4 + .12 * G, -.15], [.4 + .12 * G, -.35], [0, -.25]], .06), trim, .5, .05, 1.2, .15)); }
   if (K) for (let i = 0; i < K; i++) g.add(both(new THREE.CylinderGeometry(.05, .08, .9 + i * .15, 4).rotateX(Math.PI / 2), dark, .2 + i * .17, -.46 + i * .1, 1.25 - i * .12));
+  const S = tier('seeker'), Q = tier('pulse');
+  for (let i = 0; i < S; i++) g.add(both(new THREE.ConeGeometry(.1, .75, 4).rotateX(Math.PI / 2), std('#3fcf8e'), .98 + i * .06, .34 - i * .24, -.35 + i * .1));   // dart rack
+  for (let i = 0; i < Q; i++) { const r = M(new THREE.TorusGeometry(.78 - i * .1, .07, 4, 8), std('#ffd21f'), 0, 0, -1 - i * .24); r.scale.y = .82; g.add(r); }   // pulse coils
   if (H) { g.add(both(box(.1, .42, 1.1 + H * .2), light(), .83, .05, .1)); if (H > 1) g.add(M(box(.3, .16, 1.3), light(), 0, .72, -.75)); if (H > 2) g.add(M(new THREE.CylinderGeometry(.5, .66, .35, 8, 1, true).rotateX(Math.PI / 2), light(), 0, 0, 1.3)); }
   if (B) for (const sd of B > 1 ? [1, -1] : [0]) { const l = B > 2 ? 1.5 : 1; g.add(M(new THREE.CylinderGeometry(.19, .19, l, 6).rotateX(Math.PI / 2), trim, sd * .3, .74, -1.05), M(new THREE.ConeGeometry(.19, .3, 6).rotateX(Math.PI / 2), dark, sd * .3, .74, -1.05 + l / 2 + .15)); }
   g.userData = { eng, jets }; return g;

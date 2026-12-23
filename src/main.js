@@ -9,7 +9,7 @@ const haptic = k => { if (save.haptics) native?.postMessage({ type: 'haptic', ki
 const starSVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#ffd21f" stroke="#10242a" stroke-width="1.6" stroke-linejoin="round" d="M12 2l3 6.600 7 .9-5.200 4.800 1.400 7.100L12 17.900 5.800 21.400l1.400-7.100L2 9.500l7-.9z"/></svg>';
 
 // Saved progress
-const fresh = { v: 1, bank: 0, best: {}, open: 1, owned: ['pip'], craft: 'pip', up: { engine: 0, grip: 0, cannon: 0, hull: 0, boost: 0 }, music: true, sfx: true, haptics: true, auto: false, sens: 1 };
+const fresh = { v: 1, bank: 0, best: {}, open: 1, owned: ['pip'], craft: 'pip', up: { engine: 0, grip: 0, cannon: 0, seeker: 0, pulse: 0, hull: 0, boost: 0 }, music: true, sfx: true, haptics: true, auto: false, sens: 1 };
 let save = structuredClone(fresh);
 try { const raw = window.BORELIGHT_SAVE || localStorage.getItem('borelight'); if (raw) { const o = typeof raw === 'string' ? JSON.parse(raw) : raw; save = { ...fresh, ...o, up: { ...fresh.up, ...o.up } }; } } catch { }
 function store() { const s = JSON.stringify(save); try { localStorage.setItem('borelight', s); } catch { } native?.postMessage({ type: 'save', data: s }); }

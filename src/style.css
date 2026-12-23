@@ -34,7 +34,8 @@ button:focus-visible{outline:3px solid var(--star);outline-offset:2px}button:act
 #hangar{justify-content:space-between;gap:16px}
 #hangar .l{display:flex;flex-direction:column;flex:1;color:var(--paper)}#hangar .l .row{flex-wrap:nowrap}
 #hangar .nm{margin-top:auto}#hangar .nm p{max-width:24em;margin:4px 0 12px}#hangar .nm h2{font-size:clamp(42px,10vmin,76px)}
-#hangar .r{width:min(46%,430px);background:var(--paper);margin:calc(-1*var(--st)) calc(-1*var(--sr)) calc(-1*var(--sb)) 0;padding:var(--st) var(--sr) var(--sb) 20px;overflow:auto;display:flex;flex-direction:column;gap:8px;justify-content:center}
+/* Not fully opaque: Chromium can cull the canvas behind a solid scrolling panel. */
+#hangar .r{width:min(46%,430px);background:rgba(234,244,241,.985);margin:calc(-1*var(--st)) calc(-1*var(--sr)) calc(-1*var(--sb)) 0;padding:var(--st) var(--sr) var(--sb) 20px;overflow:auto;display:flex;flex-direction:column;gap:8px}#hangar .r>*{flex:none}
 .bar{display:grid;grid-template-columns:72px 1fr;align-items:center;gap:10px;font-size:16px}.bar u{display:block;height:9px;background:#c9dcd9;border-radius:2px;overflow:hidden}.bar u s{display:block;height:100%;background:var(--ink)}
 .up{display:grid;grid-template-columns:1fr auto auto;gap:12px;align-items:center;border-top:1px solid #bcd1cd;padding-top:7px;line-height:1.05}.up b{font-size:19px}.up span{font-size:15px;color:var(--dim);display:block}
 .pip{display:flex;gap:3px}.pip i{width:9px;height:20px;background:#c9dcd9;border-radius:2px;transform:skewX(-12deg)}.pip i.f{background:var(--hot)}
