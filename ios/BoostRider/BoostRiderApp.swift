@@ -1,7 +1,7 @@
 import SwiftUI
 
 @main @MainActor
-struct StarLighterApp: App {
+struct BoostRiderApp: App {
     @Environment(\.scenePhase) private var phase
     private let game = GameController()
 

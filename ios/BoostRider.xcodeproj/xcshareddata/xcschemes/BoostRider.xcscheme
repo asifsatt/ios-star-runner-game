@@ -14,10 +14,10 @@
             buildForAnalyzing = "YES">
             <BuildableReference
                BuildableIdentifier = "primary"
-               BlueprintIdentifier = "1610BAAF0921CF2D2B6213BD"
-               BuildableName = "StarLighter.app"
-               BlueprintName = "StarLighter"
-               ReferencedContainer = "container:StarLighter.xcodeproj">
+               BlueprintIdentifier = "852C7C267C4529789CE37BB1"
+               BuildableName = "BoostRider.app"
+               BlueprintName = "BoostRider"
+               ReferencedContainer = "container:BoostRider.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
       </BuildActionEntries>
@@ -30,10 +30,10 @@
       <MacroExpansion>
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "1610BAAF0921CF2D2B6213BD"
-            BuildableName = "StarLighter.app"
-            BlueprintName = "StarLighter"
-            ReferencedContainer = "container:StarLighter.xcodeproj">
+            BlueprintIdentifier = "852C7C267C4529789CE37BB1"
+            BuildableName = "BoostRider.app"
+            BlueprintName = "BoostRider"
+            ReferencedContainer = "container:BoostRider.xcodeproj">
          </BuildableReference>
       </MacroExpansion>
       <Testables>
@@ -53,10 +53,10 @@
          runnableDebuggingMode = "0">
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "1610BAAF0921CF2D2B6213BD"
-            BuildableName = "StarLighter.app"
-            BlueprintName = "StarLighter"
-            ReferencedContainer = "container:StarLighter.xcodeproj">
+            BlueprintIdentifier = "852C7C267C4529789CE37BB1"
+            BuildableName = "BoostRider.app"
+            BlueprintName = "BoostRider"
+            ReferencedContainer = "container:BoostRider.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
    </LaunchAction>
@@ -70,10 +70,10 @@
          runnableDebuggingMode = "0">
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "1610BAAF0921CF2D2B6213BD"
-            BuildableName = "StarLighter.app"
-            BlueprintName = "StarLighter"
-            ReferencedContainer = "container:StarLighter.xcodeproj">
+            BlueprintIdentifier = "852C7C267C4529789CE37BB1"
+            BuildableName = "BoostRider.app"
+            BlueprintName = "BoostRider"
+            ReferencedContainer = "container:BoostRider.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
    </ProfileAction>

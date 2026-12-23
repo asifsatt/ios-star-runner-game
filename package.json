@@ -1,8 +1,8 @@
 {
   "type": "module",
-  "name": "starlighter",
+  "name": "boostrider",
   "version": "1.0.0",
-  "description": "Star Lighter, an original arcade tunnel racer for iOS",
+  "description": "Boost Rider, an original arcade tunnel racer for iOS",
   "scripts": {
     "build": "node build.mjs",
     "test": "node test/sim.mjs"

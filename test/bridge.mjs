@@ -1,9 +1,9 @@
 // Stands in for the iOS shell: save handed in at start, saves and haptics sent out.
 import { chromium } from 'playwright';
 const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), pg = await b.newPage({ viewport: { width: 844, height: 390 } });
-await pg.addInitScript(() => { window.__out = []; window.webkit = { messageHandlers: { starlighter: { postMessage: m => __out.push(m) } } }; window.STARLIGHTER_SAVE = atob(btoa(JSON.stringify({ v: 1, bank: 500, open: 7, owned: ['pip', 'finch'], craft: 'finch', up: { engine: 2 } }))); });
-await pg.goto('file://' + process.cwd() + '/ios/StarLighter/game.html'); await pg.waitForTimeout(400);
-const r = await pg.evaluate(() => { const a = __bl.save.open === 7 && __bl.save.up.engine === 2 && __bl.save.up.hull === 0; __bl.show('hangar'); document.querySelector('[data-up=hull]').click(); const s = __out.find(m => m.type === 'save'), h = __out.some(m => m.type === 'haptic'); __bl.start(3); window.starlighterPause(); return [a, JSON.parse(s.data).up.hull === 1, h, document.querySelector('#pause').classList.contains('on')]; });
+await pg.addInitScript(() => { window.__out = []; window.webkit = { messageHandlers: { boostrider: { postMessage: m => __out.push(m) } } }; window.BOOSTRIDER_SAVE = atob(btoa(JSON.stringify({ v: 1, bank: 500, open: 7, owned: ['pip', 'finch'], craft: 'finch', up: { engine: 2 } }))); });
+await pg.goto('file://' + process.cwd() + '/ios/BoostRider/game.html'); await pg.waitForTimeout(400);
+const r = await pg.evaluate(() => { const a = __bl.save.open === 7 && __bl.save.up.engine === 2 && __bl.save.up.hull === 0; __bl.show('hangar'); document.querySelector('[data-up=hull]').click(); const s = __out.find(m => m.type === 'save'), h = __out.some(m => m.type === 'haptic'); __bl.start(3); window.boostriderPause(); return [a, JSON.parse(s.data).up.hull === 1, h, document.querySelector('#pause').classList.contains('on')]; });
 console.log('load, save, haptic, pause:', r); if (r.includes(false)) process.exitCode = 1;
 const pic = async (id, up, n) => { await pg.evaluate(([id, up]) => { __bl.show('hangar'); __bl.view.showHangar(id, up); }, [id, up]); await pg.waitForTimeout(250); await pg.screenshot({ path: `${process.argv[2]}/${n}.png`, clip: { x: 0, y: 0, width: 472, height: 390 } }); };
 for (const l of [0, 1, 3, 5]) await pic('pip', { engine: l, grip: l, cannon: l, hull: l, boost: l, seeker: l, pulse: l }, 'pip' + l);

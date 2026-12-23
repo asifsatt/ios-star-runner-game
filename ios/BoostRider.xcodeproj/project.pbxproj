@@ -7,109 +7,109 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		A1BAEA344F12410DBE50C59F /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = E5070EA0F2BB9CB5D5792EF9 /* Foundation.framework */; };
-		C5793E0978CDEBB1998ABEFA /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = F876E1E8D79510BA98EDDE06 /* Assets.xcassets */; };
-		D9F81B82D981E6FE0E27A676 /* StarLighterApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = DDAF7AD05E8F266F6606E970 /* StarLighterApp.swift */; };
-		E07B19593D5D4D840845AC0C /* GameController.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0E40C9864EF8476341E15D8 /* GameController.swift */; };
-		EA09A8C1C41081F29B608776 /* game.html in Resources */ = {isa = PBXBuildFile; fileRef = BD81E9D3E73AAE1D2D2B5009 /* game.html */; };
+		05A9ED3C4B426DD2373DF533 /* game.html in Resources */ = {isa = PBXBuildFile; fileRef = 184550FD41B240970DD4FA74 /* game.html */; };
+		514825677FEC8227DA6CFCC1 /* BoostRiderApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = B8EF9905BB40E64719486F04 /* BoostRiderApp.swift */; };
+		6568073A1DCCF445EDD8C6DD /* GameController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 26216AAB8BAB6ABA4CCDC6A1 /* GameController.swift */; };
+		A1F4CD5DB4B2389069B261C1 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 8A8F1E1673D4ABC61A601969 /* Foundation.framework */; };
+		A1F8B4FA6067827F7DC42B83 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 128B14D45B40EF67220496AA /* Assets.xcassets */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
-		B86444BB5860296CA328EC91 /* StarLighter.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = StarLighter.app; sourceTree = BUILT_PRODUCTS_DIR; };
-		BD81E9D3E73AAE1D2D2B5009 /* game.html */ = {isa = PBXFileReference; includeInIndex = 1; path = game.html; sourceTree = "<group>"; };
-		DDAF7AD05E8F266F6606E970 /* StarLighterApp.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = StarLighterApp.swift; sourceTree = "<group>"; };
-		E0E40C9864EF8476341E15D8 /* GameController.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = GameController.swift; sourceTree = "<group>"; };
-		E5070EA0F2BB9CB5D5792EF9 /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS26.0.sdk/System/Library/Frameworks/Foundation.framework; sourceTree = DEVELOPER_DIR; };
-		F876E1E8D79510BA98EDDE06 /* Assets.xcassets */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		128B14D45B40EF67220496AA /* Assets.xcassets */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		184550FD41B240970DD4FA74 /* game.html */ = {isa = PBXFileReference; includeInIndex = 1; path = game.html; sourceTree = "<group>"; };
+		26216AAB8BAB6ABA4CCDC6A1 /* GameController.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = GameController.swift; sourceTree = "<group>"; };
+		8A8F1E1673D4ABC61A601969 /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS26.0.sdk/System/Library/Frameworks/Foundation.framework; sourceTree = DEVELOPER_DIR; };
+		A5186ED6C569C1CCFEF8991B /* BoostRider.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = BoostRider.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		B8EF9905BB40E64719486F04 /* BoostRiderApp.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BoostRiderApp.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
-		58177F040FEE7F321F6D979F /* Frameworks */ = {
+		51BB6EC977F132A189DAD4E1 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				A1BAEA344F12410DBE50C59F /* Foundation.framework in Frameworks */,
+				A1F4CD5DB4B2389069B261C1 /* Foundation.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
-		06033E2FDEDB6B10AC60ED9F /* StarLighter */ = {
+		10A082464A5E74D2A8834525 /* BoostRider */ = {
 			isa = PBXGroup;
 			children = (
-				DDAF7AD05E8F266F6606E970 /* StarLighterApp.swift */,
-				E0E40C9864EF8476341E15D8 /* GameController.swift */,
-				BD81E9D3E73AAE1D2D2B5009 /* game.html */,
-				F876E1E8D79510BA98EDDE06 /* Assets.xcassets */,
+				B8EF9905BB40E64719486F04 /* BoostRiderApp.swift */,
+				26216AAB8BAB6ABA4CCDC6A1 /* GameController.swift */,
+				184550FD41B240970DD4FA74 /* game.html */,
+				128B14D45B40EF67220496AA /* Assets.xcassets */,
 			);
-			name = StarLighter;
-			path = StarLighter;
+			name = BoostRider;
+			path = BoostRider;
 			sourceTree = "<group>";
 		};
-		393FC4383A0406110935C68A /* Products */ = {
+		4DA1A761653E04310D95BAB0 /* iOS */ = {
 			isa = PBXGroup;
 			children = (
-				B86444BB5860296CA328EC91 /* StarLighter.app */,
-			);
-			name = Products;
-			sourceTree = "<group>";
-		};
-		568FF3E3CEB81573890B2C74 /* Frameworks */ = {
-			isa = PBXGroup;
-			children = (
-				971428597BE573DE88FD5A75 /* iOS */,
-			);
-			name = Frameworks;
-			sourceTree = "<group>";
-		};
-		971428597BE573DE88FD5A75 /* iOS */ = {
-			isa = PBXGroup;
-			children = (
-				E5070EA0F2BB9CB5D5792EF9 /* Foundation.framework */,
+				8A8F1E1673D4ABC61A601969 /* Foundation.framework */,
 			);
 			name = iOS;
 			sourceTree = "<group>";
 		};
-		B223D91B52E407524DBF687B = {
+		7F69D9D1163C2663FCDC404E /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				393FC4383A0406110935C68A /* Products */,
-				568FF3E3CEB81573890B2C74 /* Frameworks */,
-				06033E2FDEDB6B10AC60ED9F /* StarLighter */,
+				A5186ED6C569C1CCFEF8991B /* BoostRider.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		7FED524F1534734E7D2F50CD /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				4DA1A761653E04310D95BAB0 /* iOS */,
+			);
+			name = Frameworks;
+			sourceTree = "<group>";
+		};
+		EB51993698D9E12F9876AED5 = {
+			isa = PBXGroup;
+			children = (
+				7F69D9D1163C2663FCDC404E /* Products */,
+				7FED524F1534734E7D2F50CD /* Frameworks */,
+				10A082464A5E74D2A8834525 /* BoostRider */,
 			);
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
-		1610BAAF0921CF2D2B6213BD /* StarLighter */ = {
+		852C7C267C4529789CE37BB1 /* BoostRider */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = 6A498D3E35C24D69C7DCCEC3 /* Build configuration list for PBXNativeTarget "StarLighter" */;
+			buildConfigurationList = 65C124C5A74CFF3A270F864F /* Build configuration list for PBXNativeTarget "BoostRider" */;
 			buildPhases = (
-				6AED4AA57DA65EA6EB40887D /* Sources */,
-				58177F040FEE7F321F6D979F /* Frameworks */,
-				D03DAD0C94C700F430F5BAF5 /* Resources */,
+				CE48B49F63A28F7E87078EC1 /* Sources */,
+				51BB6EC977F132A189DAD4E1 /* Frameworks */,
+				D3F5016A2933079525621FAA /* Resources */,
 			);
 			buildRules = (
 			);
 			dependencies = (
 			);
-			name = StarLighter;
-			productName = StarLighter;
-			productReference = B86444BB5860296CA328EC91 /* StarLighter.app */;
+			name = BoostRider;
+			productName = BoostRider;
+			productReference = A5186ED6C569C1CCFEF8991B /* BoostRider.app */;
 			productType = "com.apple.product-type.application";
 		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
-		2EE08445CB45AED8C85A043A /* Project object */ = {
+		B628D36E9F113E8750BAF7EA /* Project object */ = {
 			isa = PBXProject;
 			attributes = {
 				LastSwiftUpdateCheck = 1600;
 				LastUpgradeCheck = 1600;
 			};
-			buildConfigurationList = CCB9BA5E40EDB9F697CDB36D /* Build configuration list for PBXProject "StarLighter" */;
+			buildConfigurationList = B2C77267087F1418D062D8D0 /* Build configuration list for PBXProject "BoostRider" */;
 			compatibilityVersion = "Xcode 3.2";
 			developmentRegion = en;
 			hasScannedForEncodings = 0;
@@ -117,44 +117,73 @@
 				en,
 				Base,
 			);
-			mainGroup = B223D91B52E407524DBF687B;
+			mainGroup = EB51993698D9E12F9876AED5;
 			minimizedProjectReferenceProxies = 0;
 			preferredProjectObjectVersion = 100;
-			productRefGroup = 393FC4383A0406110935C68A /* Products */;
+			productRefGroup = 7F69D9D1163C2663FCDC404E /* Products */;
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
-				1610BAAF0921CF2D2B6213BD /* StarLighter */,
+				852C7C267C4529789CE37BB1 /* BoostRider */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
-		D03DAD0C94C700F430F5BAF5 /* Resources */ = {
+		D3F5016A2933079525621FAA /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				EA09A8C1C41081F29B608776 /* game.html in Resources */,
-				C5793E0978CDEBB1998ABEFA /* Assets.xcassets in Resources */,
+				05A9ED3C4B426DD2373DF533 /* game.html in Resources */,
+				A1F8B4FA6067827F7DC42B83 /* Assets.xcassets in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
-		6AED4AA57DA65EA6EB40887D /* Sources */ = {
+		CE48B49F63A28F7E87078EC1 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				D9F81B82D981E6FE0E27A676 /* StarLighterApp.swift in Sources */,
-				E07B19593D5D4D840845AC0C /* GameController.swift in Sources */,
+				514825677FEC8227DA6CFCC1 /* BoostRiderApp.swift in Sources */,
+				6568073A1DCCF445EDD8C6DD /* GameController.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin XCBuildConfiguration section */
-		2E0165DDB1E79D4CF27D68AC /* Debug */ = {
+		7BCF16181B01D389A728ECC4 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = "";
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "Boost Rider";
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.games";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UIRequiresFullScreen = YES;
+				INFOPLIST_KEY_UIStatusBarHidden = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight UIInterfaceOrientationPortrait";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown";
+				IPHONEOS_DEPLOYMENT_TARGET = 16.4;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.example.boostrider;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		9E9C570488CEA2DE0CCD2445 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
@@ -215,36 +244,7 @@
 			};
 			name = Debug;
 		};
-		B6ADF6B7BAE2529B68416BC7 /* Debug */ = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
-				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = "";
-				CLANG_ENABLE_OBJC_WEAK = NO;
-				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
-				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_CFBundleDisplayName = "Star Lighter";
-				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
-				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.games";
-				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
-				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
-				INFOPLIST_KEY_UIRequiresFullScreen = YES;
-				INFOPLIST_KEY_UIStatusBarHidden = YES;
-				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight UIInterfaceOrientationPortrait";
-				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown";
-				IPHONEOS_DEPLOYMENT_TARGET = 16.4;
-				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
-				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.example.starlighter;
-				PRODUCT_NAME = "$(TARGET_NAME)";
-				SDKROOT = iphoneos;
-				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = "1,2";
-			};
-			name = Debug;
-		};
-		E6C6B5A2A5531796621D54D1 /* Release */ = {
+		DFBDBFD159DE8AF2A1FAC684 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
@@ -298,7 +298,7 @@
 			};
 			name = Release;
 		};
-		FC660E95531521445959ADA3 /* Release */ = {
+		F6F3953F6EFD11028583954C /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
@@ -307,7 +307,7 @@
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_CFBundleDisplayName = "Star Lighter";
+				INFOPLIST_KEY_CFBundleDisplayName = "Boost Rider";
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.games";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
@@ -319,7 +319,7 @@
 				IPHONEOS_DEPLOYMENT_TARGET = 16.4;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.example.starlighter;
+				PRODUCT_BUNDLE_IDENTIFIER = com.example.boostrider;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
 				SWIFT_VERSION = 5.0;
@@ -331,25 +331,25 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
-		6A498D3E35C24D69C7DCCEC3 /* Build configuration list for PBXNativeTarget "StarLighter" */ = {
+		65C124C5A74CFF3A270F864F /* Build configuration list for PBXNativeTarget "BoostRider" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
-				FC660E95531521445959ADA3 /* Release */,
-				B6ADF6B7BAE2529B68416BC7 /* Debug */,
+				F6F3953F6EFD11028583954C /* Release */,
+				7BCF16181B01D389A728ECC4 /* Debug */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
-		CCB9BA5E40EDB9F697CDB36D /* Build configuration list for PBXProject "StarLighter" */ = {
+		B2C77267087F1418D062D8D0 /* Build configuration list for PBXProject "BoostRider" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
-				2E0165DDB1E79D4CF27D68AC /* Debug */,
-				E6C6B5A2A5531796621D54D1 /* Release */,
+				9E9C570488CEA2DE0CCD2445 /* Debug */,
+				DFBDBFD159DE8AF2A1FAC684 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
 	};
-	rootObject = 2EE08445CB45AED8C85A043A /* Project object */;
+	rootObject = B628D36E9F113E8750BAF7EA /* Project object */;
 }

@@ -27,63 +27,58 @@ function both(g, mat, x, y, z, tilt = 0) {
   return out;
 }
 
+// Hull through square sections: [z, half width, top, bottom, corner cut].
+function loft(secs) {
+  const P = [], I = [], n = 8;
+  for (const [z, w, a, b, c] of secs) for (const [x, y] of [[w - c, a], [w, a - c], [w, b + c], [w - c, b], [c - w, b], [-w, b + c], [-w, a - c], [c - w, a]]) P.push(x, y, z);
+  for (let s = 0; s < secs.length - 1; s++) for (let i = 0; i < n; i++) { const p = s * n + i, q = s * n + (i + 1) % n; I.push(p, p + n, q, q, p + n, q + n); }
+  for (let i = 1; i < n - 1; i++) { const e = (secs.length - 1) * n; I.push(0, i, i + 1, e, e + i + 1, e + i); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals(); return g;
+}
+
 export function buildCraft(id, up = {}) {
-  const g = new THREE.Group(), body = std('#d81f2a'), trim = std('#f7efe0'), dark = std('#23323a', { roughness: .6 }), glass = std('#0e2a38', { roughness: .35 });
+  const g = new THREE.Group(), body = std('#d81f2a', { side: THREE.DoubleSide }), trim = std('#f7efe0'), dark = std('#23323a', { roughness: .6 }), glass = std('#0e2a38', { roughness: .35 });
   const eng = [], jets = [], light = () => std('#9fb6bb', { side: THREE.DoubleSide });
-  // The capsule, shared by every craft.
-  const prof = [[0, -1.7], [.42, -1.7], [.6, -1.5], [.78, -.9], [.84, -.1], [.78, .7], [.58, 1.4], [.3, 1.85], [0, 2]].map(p => new THREE.Vector2(...p));
-  const hull = new THREE.LatheGeometry([prof[0], prof[1], prof[3], prof[5], prof[6], prof[8]], 8); hull.rotateX(Math.PI / 2);
-  const h = M(hull, body); h.scale.y = .82; g.add(h);
-  const band = M(new THREE.TorusGeometry(.8, .07, 4, 8), trim, 0, 0, -.25); band.scale.y = .82; g.add(band);
-  const nose = M(new THREE.ConeGeometry(.4, .5, 8), trim, 0, 0, 1.74); nose.rotation.x = Math.PI / 2; nose.scale.set(1, 1, .82); g.add(nose);
-  const can = M(new THREE.IcosahedronGeometry(.52), glass, 0, .42, .5); can.scale.set(.86, .7, 1.5); g.add(can);
-  const jet = (x, y, z, r) => {
-    const n = M(new THREE.CylinderGeometry(r, r * .8, .5, 6, 1, true), dark, x, y, z); n.material.side = THREE.DoubleSide; n.rotation.x = Math.PI / 2; g.add(n);
-    const d = M(new THREE.CircleGeometry(r * .8, 6), glow('#ffd9a0'), x, y, z - .12); d.rotation.y = Math.PI; g.add(d);
-    const c = M(new THREE.ConeGeometry(r * .72, 2.4, 4, 1, true), new THREE.MeshBasicMaterial({ color: '#ff9a4a', transparent: true, opacity: .6, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }), x, y, z - 1.4); c.rotation.x = -Math.PI / 2; g.add(c); jets.push(c);
-    const f = flare('#ff8a3a', r * 5); f.position.set(x, y, z - .5); g.add(f); eng.push(f);
+  const box = (x, y, z) => new THREE.BoxGeometry(x, y, z);
+  // The capsule, shared by every craft: a flat, square-shouldered wedge with a forked nose.
+  g.add(M(loft([[-1.75, 1, .2, -.22, .06], [-1.2, 1.2, .32, -.28, .1], [.1, 1.25, .3, -.3, .1], [1.1, 1.02, .12, -.26, .07], [1.35, .95, .07, -.25, .05]]), body));
+  g.add(both(loft([[1.3, .34, .08, -.25, .05], [2.5, .15, -.1, -.2, .03]]), body, .61, 0, 0));
+  g.add(M(box(.56, .12, .12), trim, 0, -.08, 1.38), M(box(2.55, .66, .12), trim, 0, .01, -.72));
+  g.add(M(loft([[-.6, .3, .34, .1, .04], [-.1, .44, .55, .1, .12], [.5, .4, .43, .1, .1], [1.1, .24, .15, .05, .03]]), glass));
+  const jet = (x, y, z, w, h) => {                        // slot engine, w and h are half sizes
+    g.add(M(box(w * 2, h * 2, .34), dark, x, y, z));
+    const d = M(new THREE.PlaneGeometry(w * 1.7, h * 1.4), glow('#ffd9a0'), x, y, z - .18); d.rotation.y = Math.PI; g.add(d);
+    const c = M(new THREE.ConeGeometry(h * 1.1, 2.2, 4, 1, true, Math.PI / 4).scale(w / h, 1, 1), new THREE.MeshBasicMaterial({ color: '#ff9a4a', transparent: true, opacity: .6, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }), x, y, z - 1.3); c.rotation.x = -Math.PI / 2; g.add(c); jets.push(c);
+    const f = flare('#ff8a3a', (w + h) * 2.2); f.position.set(x, y, z - .5); g.add(f); eng.push(f);
   };
-  const guns = (x, y, z) => both(new THREE.CylinderGeometry(.07, .1, 1.1, 4).rotateX(Math.PI / 2), dark, x, y, z);
-  if (id === 'pip') {
-    jet(0, 0, -1.8, .44);
-    g.add(both(new THREE.BoxGeometry(.2, .2, 2), dark, .56, -.62, 0));
-    g.add(M(new THREE.CylinderGeometry(.08, .1, .8, 4).rotateX(Math.PI / 2), dark, 0, -.42, 1.5));
-  }
-  if (id === 'finch') {
-    jet(0, 0, -1.8, .46);
-    g.add(both(plate([[0, .5], [1.15, .05], [1.25, -.75], [0, -.95]], .1), trim, .66, .02, 0, .1)); g.add(guns(1.95, .12, .05));
-  }
+  const guns = (x, y, z) => both(box(.13, .13, 1.1), dark, x, y, z);
+  if (id === 'manta') { jet(.55, 0, -1.85, .36, .15); jet(-.55, 0, -1.85, .36, .15); } else jet(0, 0, -1.85, id === 'pip' ? .6 : .72, .15);
+  if (id === 'pip') g.add(guns(0, -.3, 1.2));
+  if (id === 'finch') { g.add(both(plate([[0, .45], [.85, 0], [.95, -.8], [0, -.95]], .08), trim, 1.18, .04, 0, .04)); g.add(guns(2.1, .06, -.1)); }
   if (id === 'kestrel') {
-    jet(0, 0, -1.8, .5);
-    g.add(both(plate([[0, .75], [2, -.95], [2.05, -1.6], [1.6, -1.5], [0, -.9]], .1), trim, .62, 0, 0, .16));
-    g.add(both(plate([[0, 1.5], [.6, 1], [.7, .6], [0, .7]], .07), dark, .5, -.05, 0, -.1));
-    const fin = M(plate([[0, -.6], [1, -1.6], [1.05, -2], [0, -1.6]], .09), body, .04, .5, 0); fin.rotation.z = Math.PI / 2; g.add(fin); g.add(guns(1.5, .13, -.1));
+    g.add(both(plate([[0, .8], [1.7, -.95], [1.75, -1.6], [1.3, -1.45], [0, -.95]], .08), trim, 1.16, .02, 0, .08));
+    g.add(both(plate([[0, -.8], [.55, -1.45], [.6, -1.85], [0, -1.6]], .07), body, .95, .24, 0, 1.15)); g.add(guns(1.75, .08, -.1));
   }
   if (id === 'manta') {
-    jet(.72, 0, -1.6, .42); jet(-.72, 0, -1.6, .42);
-    g.add(both(plate([[0, 1.5], [.8, .95], [2.7, -.7], [2.95, -1.5], [2.2, -1.25], [1.1, -1.7], [0, -1.6]], .16, .08), body, .3, .02, 0, .07));
-    g.add(both(plate([[1.1, .45], [2.5, -.75], [2.65, -1.2], [1.2, -.3]], .06, .02), trim, .3, .2, 0, .07));
-    g.add(both(plate([[0, -.9], [.8, -1.6], [.8, -2], [0, -1.7]], .08), trim, 1.5, .1, 0, 1.2)); g.add(guns(1.5, .08, .5));
+    g.add(both(plate([[0, 1.15], [.7, .7], [2, -.7], [2.1, -1.5], [1.5, -1.3], [.8, -1.7], [0, -1.6]], .12, .06), body, 1.02, .02, 0, .05));
+    g.add(both(plate([[.55, .45], [1.8, -.75], [1.85, -1.15], [.6, -.25]], .05, .02), trim, 1.02, .14, 0, .05));
+    g.add(both(plate([[0, -.9], [.5, -1.5], [.5, -1.9], [0, -1.7]], .07), trim, 2, .16, 0, 1.2)); g.add(guns(1.9, .02, .3));
   }
   if (id === 'corona') {
-    jet(0, 0, -1.8, .56);
     const pr = [[1.95, .55], [2.08, .2], [2.05, -.5], [1.96, -.8], [1.86, -.5], [1.84, .2], [1.95, .55]].map(p => new THREE.Vector2(...p));
-    const ring = M(new THREE.LatheGeometry(pr, 10).rotateX(Math.PI / 2), body, 0, .95, -.4); ring.scale.setScalar(.9); g.add(ring);
-    g.add(M(new THREE.TorusGeometry(2.09, .06, 4, 10), trim, 0, .95, -.35)); g.children.at(-1).scale.setScalar(.9);
-    for (const a of [.5, Math.PI - .5, -.75, Math.PI + .75]) { const s = M(new THREE.BoxGeometry(1.3, .09, .7), trim, Math.cos(a) * 1.25, .55 + Math.sin(a) * 1.1, -.5); s.rotation.z = a; g.add(s); }
-    g.add(guns(1.78, .95, .5));
+    for (const o of [M(new THREE.LatheGeometry(pr, 8, Math.PI / 8).rotateX(Math.PI / 2), body, 0, .32, -.5), M(new THREE.TorusGeometry(2.09, .06, 4, 8).rotateZ(Math.PI / 8), trim, 0, .32, -.45)]) { o.scale.set(1.12, .56, 1); g.add(o); }
+    g.add(both(box(1, .08, .7), trim, 1.7, .08, -.5), both(box(.08, .95, .6), trim, .62, .82, -.6)); g.add(guns(2.2, .32, .4));
   }
   // Upgrades bolt visible parts onto the capsule at levels 1, 3 and 5.
-  const tier = k => Math.ceil((up[k] || 0) / 2), box = (x, y, z) => new THREE.BoxGeometry(x, y, z);
-  const E = tier('engine'), G = tier('grip'), K = tier('cannon'), H = tier('hull'), B = tier('boost');
-  if (E) { const r = .13 + .04 * E, x = .74, y = -.34; for (const sd of [1, -1]) { g.add(M(box(r * 2.4, r * 2.4, .7 + E * .2), trim, x * sd, y, -1.1)); jet(x * sd, y, -1.65 - E * .1, r); } }
-  if (G) { g.add(both(plate([[0, .35], [.3 + .16 * G, -.25], [.3 + .16 * G, -.6], [0, -.5]], .07), body, .45, -.5, -.6, -.8)); if (G > 1) g.add(both(plate([[0, .25], [.4 + .12 * G, -.15], [.4 + .12 * G, -.35], [0, -.25]], .06), trim, .5, .05, 1.2, .15)); }
-  if (K) for (let i = 0; i < K; i++) g.add(both(new THREE.CylinderGeometry(.05, .08, .9 + i * .15, 4).rotateX(Math.PI / 2), dark, .2 + i * .17, -.46 + i * .1, 1.25 - i * .12));
-  const S = tier('seeker'), Q = tier('pulse');
-  for (let i = 0; i < S; i++) g.add(both(new THREE.ConeGeometry(.1, .75, 4).rotateX(Math.PI / 2), std('#3fcf8e'), .98 + i * .06, .34 - i * .24, -.35 + i * .1));   // dart rack
-  for (let i = 0; i < Q; i++) { const r = M(new THREE.TorusGeometry(.78 - i * .1, .07, 4, 8), std('#ffd21f'), 0, 0, -1 - i * .24); r.scale.y = .82; g.add(r); }   // pulse coils
-  if (H) { g.add(both(box(.1, .42, 1.1 + H * .2), light(), .83, .05, .1)); if (H > 1) g.add(M(box(.3, .16, 1.3), light(), 0, .72, -.75)); if (H > 2) g.add(M(new THREE.CylinderGeometry(.5, .66, .35, 8, 1, true).rotateX(Math.PI / 2), light(), 0, 0, 1.3)); }
-  if (B) for (const sd of B > 1 ? [1, -1] : [0]) { const l = B > 2 ? 1.5 : 1; g.add(M(new THREE.CylinderGeometry(.19, .19, l, 6).rotateX(Math.PI / 2), trim, sd * .3, .74, -1.05), M(new THREE.ConeGeometry(.19, .3, 6).rotateX(Math.PI / 2), dark, sd * .3, .74, -1.05 + l / 2 + .15)); }
+  const tier = k => Math.ceil((up[k] || 0) / 2);
+  const E = tier('engine'), G = tier('grip'), K = tier('cannon'), H = tier('hull'), B = tier('boost'), Q = tier('pulse'), S = tier('seeker');
+  if (E) { const w = .16 + .04 * E, l = .7 + E * .2; for (const sd of [1, -1]) { g.add(M(box(w * 2.2, .24, l), trim, .84 * sd, .42, -1.2)); jet(.84 * sd, .42, -1.3 - l / 2, w, .1); } }
+  if (G) { g.add(both(plate([[0, .3], [.22 + .14 * G, -.3], [.22 + .14 * G, -.65], [0, -.5]], .06), body, 1.2, -.12, -1, -.6)); if (G > 1) g.add(both(plate([[0, .25], [.3 + .12 * G, -.2], [.3 + .12 * G, -.4], [0, -.25]], .05), trim, .9, -.1, 1.35, 0)); }
+  for (let i = 0; i < K; i++) g.add(both(box(.09, .09, 1 + i * .15), dark, .1 + i * .17, -.3, 1.45 - i * .12));
+  for (let i = 0; i < S; i++) g.add(both(new THREE.ConeGeometry(.09, .8, 4).rotateX(Math.PI / 2), std('#3fcf8e'), 1.08 - i * .2, .36, .1 + i * .06));   // dart rack
+  for (let i = 0; i < Q; i++) g.add(M(box(2.5 - i * .1, .64 - i * .05, .07), std('#ffd21f'), 0, .01, -1.05 - i * .17));   // pulse coils
+  if (H) { g.add(both(box(.08, .3, 1.1 + H * .2), light(), 1.28, -.02, .05)); if (H > 1) g.add(M(box(1.3, .06, .5), light(), 0, .36, -.95)); if (H > 2) g.add(both(box(.36, .3, .5), light(), .63, -.1, 1.75)); }
+  if (B) for (const sd of B > 1 ? [1, -1] : [0]) { const l = B > 2 ? 1.3 : .9; g.add(M(box(.3, .2, l), trim, sd * .24, .48, -1.2), M(box(.22, .14, .14), dark, sd * .24, .48, -1.2 + l / 2 + .06)); }
   g.userData = { eng, jets }; return g;
 }
 

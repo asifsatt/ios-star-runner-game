@@ -223,7 +223,7 @@ export class View {
     if (p.dead > 0) cr.rotateZ(p.dead * 9);
     cr.visible = !(p.inv > 0 && p.dead <= 0 && (this.t * 14 | 0) % 2) && !(p.dead > 0 && !p.fell && p.dead < 1.3);
     this.flame(cr, p.boost > 0 ? 1.9 : race.state === 'count' ? .4 : .9);
-    this.shadow.visible = !!solid && cr.visible; if (solid) { this.basis(tr, p.s, p.u, f.lift + .34, a, m); this.shadow.position.copy(a); this.shadow.quaternion.setFromRotationMatrix(m); this.shadow.rotateX(-Math.PI / 2); const z = 2.6 * Math.max(.4, 1 - (p.h - f.lift) * .06); this.shadow.scale.set(z, z * 1.1, 1); }
+    this.shadow.visible = !!solid && cr.visible; if (solid) { this.basis(tr, p.s, p.u, f.lift + .34, a, m); this.shadow.position.copy(a); this.shadow.quaternion.setFromRotationMatrix(m); this.shadow.rotateX(-Math.PI / 2); const z = 2.6 * Math.max(.4, 1 - (p.h - f.lift) * .06); this.shadow.scale.set(z * 1.2, z, 1); }
 
     // Drones
     const seen = new Set();
