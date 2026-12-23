@@ -28,7 +28,7 @@ function both(g, mat, x, y, z, tilt = 0) {
 }
 
 export function buildCraft(id, up = {}) {
-  const g = new THREE.Group(), body = std('#f4efe4'), trim = std('#ff6a2b'), dark = std('#23323a', { roughness: .6 }), glass = std('#0e2a38', { roughness: .35 });
+  const g = new THREE.Group(), body = std('#d81f2a'), trim = std('#f7efe0'), dark = std('#23323a', { roughness: .6 }), glass = std('#0e2a38', { roughness: .35 });
   const eng = [], jets = [], light = () => std('#9fb6bb', { side: THREE.DoubleSide });
   // The capsule, shared by every craft.
   const prof = [[0, -1.7], [.42, -1.7], [.6, -1.5], [.78, -.9], [.84, -.1], [.78, .7], [.58, 1.4], [.3, 1.85], [0, 2]].map(p => new THREE.Vector2(...p));

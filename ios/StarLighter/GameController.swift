@@ -4,7 +4,7 @@ import WebKit
 
 /// Hosts the bundled game, and gives it haptics and a durable save.
 final class GameController: UIViewController, WKScriptMessageHandler, WKNavigationDelegate {
-    private static let saveKey = "borelight.save"
+    private static let saveKey = "starlighter.save"
     private var web: WKWebView!
     private let light = UIImpactFeedbackGenerator(style: .light)
     private let soft = UIImpactFeedbackGenerator(style: .soft)
@@ -22,7 +22,7 @@ final class GameController: UIViewController, WKScriptMessageHandler, WKNavigati
         config.allowsInlineMediaPlayback = true
         config.mediaTypesRequiringUserActionForPlayback = []
         // The handler goes through a weak proxy so the web view does not retain this controller.
-        config.userContentController.add(WeakHandler(self), name: "borelight")
+        config.userContentController.add(WeakHandler(self), name: "starlighter")
 
         web = WKWebView(frame: .zero, configuration: config)
         web.navigationDelegate = self
@@ -47,7 +47,7 @@ final class GameController: UIViewController, WKScriptMessageHandler, WKNavigati
         // Hand the saved game to the page before it starts. Base64 avoids any quoting problems.
         if let save = UserDefaults.standard.string(forKey: Self.saveKey) {
             let b64 = Data(save.utf8).base64EncodedString()
-            scripts.addUserScript(WKUserScript(source: "window.BORELIGHT_SAVE = atob('\(b64)');",
+            scripts.addUserScript(WKUserScript(source: "window.STARLIGHTER_SAVE = atob('\(b64)');",
                                                injectionTime: .atDocumentStart, forMainFrameOnly: true))
         }
         guard let url = Bundle.main.url(forResource: "game", withExtension: "html") else {
@@ -59,7 +59,7 @@ final class GameController: UIViewController, WKScriptMessageHandler, WKNavigati
 
     func pause() {
         guard isViewLoaded else { return }
-        web.evaluateJavaScript("window.borelightPause && window.borelightPause()", completionHandler: nil)
+        web.evaluateJavaScript("window.starlighterPause && window.starlighterPause()", completionHandler: nil)
     }
 
     /// iOS can end the web process under memory pressure; start the game again from the last save.

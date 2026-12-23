@@ -1,4 +1,4 @@
-# Borelight
+# Star Lighter
 
 An original arcade tunnel racer for iPhone and iPad: 20 stages, five craft, seven upgrade tracks.
 
@@ -7,8 +7,8 @@ Flat-shaded polygon look. You start in a bare capsule: upgrades bolt visible par
 ![The five craft and their upgrades](docs/ships.png)
 
 ## Run it on an iPhone (needs a Mac with Xcode 15 or later)
-1. Open `ios/Borelight.xcodeproj`.
-2. Select the Borelight target, then Signing & Capabilities. Choose your team and change the bundle identifier from `com.example.borelight` to your own.
+1. Open `ios/StarLighter.xcodeproj`.
+2. Select the Star Lighter target, then Signing & Capabilities. Choose your team and change the bundle identifier from `com.example.starlighter` to your own.
 3. Plug in the phone, choose it at the top of the window, press Run.
 
 The app is a small Swift shell (`GameController.swift`) around the bundled game (`game.html`). It works offline, saves to UserDefaults, adds haptics, and pauses when you leave the app.
@@ -18,7 +18,7 @@ The app is a small Swift shell (`GameController.swift`) around the bundled game 
 - `src/track.js`: track shape and item placement. `src/sim.js`: driving, combat, scoring.
 - `src/render.js`, `src/models.js`: visuals. `src/audio.js`: synthesised sound and music. `src/main.js`: menus and input.
 
-`npm install && node build.mjs` writes `dist/index.html` (browser) and `ios/Borelight/game.html` (app).
+`npm install && node build.mjs` writes `dist/index.html` (browser) and `ios/StarLighter/game.html` (app).
 
 ## Tests
 Run `npm install && node build.mjs` first: the browser tests use the built page.

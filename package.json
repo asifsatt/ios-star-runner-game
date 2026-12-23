@@ -1,8 +1,8 @@
 {
   "type": "module",
-  "name": "borelight",
+  "name": "starlighter",
   "version": "1.0.0",
-  "description": "Borelight, an original arcade tunnel racer for iOS",
+  "description": "Star Lighter, an original arcade tunnel racer for iOS",
   "scripts": {
     "build": "node build.mjs",
     "test": "node test/sim.mjs"
