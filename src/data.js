@@ -41,12 +41,13 @@ export const STAGES = [
   { name: 'Crown Station', tip: 'End of the line.', tunnel: .6, drones: 1.1, mix: 'wggrr', shut: .9, rotor: 1, boss: 1, r: 'O3 T6l4 T6r4 J4 O3 T7l4d H5r3 J5 O4 T7r4 T6l3 J3 O3 T10l1 T9r1 O4' },
 ].map((s, i) => ({ ...s, i, line: (i / 5) | 0, no: i % 5 + 1 }));
 
+// `earn`: clearing this stage number awards the craft free. Stars buy it sooner.
 export const CRAFT = [
   { id: 'pip', name: 'Pip', kind: 'Bare capsule', cost: 0, speed: 84, grip: 1, glide: 0, guns: 1, shield: 3, note: 'One seat, one engine, no wings. Everything else is bolted onto this.' },
-  { id: 'finch', name: 'Finch', kind: 'Capsule with stub wings', cost: 80, speed: 88, grip: 1.08, glide: .16, guns: 2, shield: 3, note: 'First wings. A little lift over gaps and a cannon on each tip.' },
-  { id: 'kestrel', name: 'Kestrel', kind: 'Swept wings and tail', cost: 220, speed: 95, grip: 1.22, glide: .24, guns: 2, shield: 3, note: 'The sharpest handling of the five. Made for S-bends.' },
-  { id: 'manta', name: 'Manta', kind: 'Broad delta, twin engines', cost: 450, speed: 99, grip: 1.06, glide: .42, guns: 3, shield: 5, note: 'Glides for ages and shrugs off hits. Slower to turn.' },
-  { id: 'corona', name: 'Corona', kind: 'Ring wing', cost: 800, speed: 107, grip: 1.25, glide: .34, guns: 4, shield: 4, note: 'The capsule flies inside its own wing. Nothing is faster.' },
+  { id: 'finch', earn: 3, name: 'Finch', kind: 'Capsule with stub wings', cost: 80, speed: 88, grip: 1.08, glide: .16, guns: 2, shield: 3, note: 'First wings. A little lift over gaps and a cannon on each tip.' },
+  { id: 'kestrel', earn: 8, name: 'Kestrel', kind: 'Swept wings and tail', cost: 220, speed: 95, grip: 1.22, glide: .24, guns: 2, shield: 3, note: 'The sharpest handling of the five. Made for S-bends.' },
+  { id: 'manta', earn: 13, name: 'Manta', kind: 'Broad delta, twin engines', cost: 450, speed: 99, grip: 1.06, glide: .42, guns: 3, shield: 5, note: 'Glides for ages and shrugs off hits. Slower to turn.' },
+  { id: 'corona', earn: 18, name: 'Corona', kind: 'Ring wing', cost: 800, speed: 107, grip: 1.25, glide: .34, guns: 4, shield: 4, note: 'The capsule flies inside its own wing. Nothing is faster.' },
 ];
 
 export const UPGRADES = [

@@ -54,7 +54,7 @@ export class Race {
     // Sideways: thrusters, the push of the bend, and gravity pulling back to the floor.
     const steer = p.steer += (clamp(inp.steer, -1, 1) - p.steer) * Math.min(1, dt * 14);
     const ang = p.u * f.k;
-    let a = steer * 118 * st.grip * (p.air ? .6 : 1) - p.uv * 3.6;
+    let a = steer * 132 * st.grip * (p.air ? .6 : 1) - p.uv * 3.6;
     if (!p.air) a += -f.bend * p.v * p.v * (f.curl > .4 ? Math.cos(ang) : .35) - GRAV * Math.sin(ang);
     p.uv += a * dt; p.u += p.uv * dt;
     if (f.round) p.u = wrap(p.u, FULL);

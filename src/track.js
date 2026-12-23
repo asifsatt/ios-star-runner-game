@@ -1,7 +1,7 @@
 // Track geometry and item placement. No rendering or DOM in here.
-export const STEP = 4, R = 8.5, FULL = Math.PI * R, GRAV = 26;
+export const STEP = 4, R = 8.5, FULL = Math.PI * R, GRAV = 22;
 export const GAPS = [0, 45, 68, 90, 112, 132];
-const BEND = [0, .0018, .0032, .0046, .0058];
+const BEND = [0, .002, .0036, .0051, .0064];
 
 export function rng(seed) {
   let a = seed >>> 0;
@@ -56,7 +56,7 @@ export class Track {
     for (const t of toks) {
       const a = t.s / STEP, b = Math.min(n, a + t.len / STEP + 1);
       const [c, h] = t.type === 'T' ? [1, FULL] : t.type === 'H' ? [.55, 17] : [.25, 12];
-      for (let i = a; i < b; i++) { bend[i] = t.bend; pitch[i] = t.climb * .26; curl[i] = c; half[i] = h; }
+      for (let i = a; i < b; i++) { bend[i] = t.bend; pitch[i] = t.climb * .36; curl[i] = c; half[i] = h; }
       if (t.type === 'J') {
         const edge = a + 10;
         for (let i = a; i <= edge; i++) { const x = (i - a) / 10; lift[i] = 4.5 * x * x; }
@@ -171,9 +171,16 @@ export class Track {
       }
     }
     for (let s = 480; s < last; s += (330 + rand() * 160) / (Math.max(.4, st.drones) * (1 + st.i * .03))) {
-      const kind = st.mix[rand() * st.mix.length | 0], n = kind === 'd' ? 1 + (rand() * 3 | 0) : kind === 'w' ? 1 + (rand() * 2 | 0) : 1;
+      const kind = st.mix[rand() * st.mix.length | 0], n = kind === 'd' ? 3 + (rand() * 3 | 0) : kind === 'w' ? 2 : 1;
       const u0 = (rand() - .5) * 14;
-      for (let i = 0; i < n; i++) waves.push({ s: s + i * 16, u: u0 + (i - (n - 1) / 2) * 5, kind });
+      // Drifters fly in formation: a column, a vee, or a ring round the bore.
+      const shape = kind === 'd' ? rand() * 3 | 0 : 3; this.scalar(s, f);
+      for (let i = 0; i < n; i++) {
+        const m = i - (n - 1) / 2;
+        if (shape === 0) waves.push({ s: s + i * 11, u: u0, kind });
+        else if (shape === 2 && f.round) waves.push({ s, u: wrap(u0 + i * 2 * FULL / n, FULL), kind });
+        else waves.push({ s: s + Math.abs(m) * (shape === 3 ? 16 : 8), u: u0 + m * 5, kind });
+      }
     }
     if (st.boss) waves.push({ s: this.length - 1450, u: 0, kind: 'B' });
     const by = (a, b) => a.s - b.s;

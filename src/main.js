@@ -35,8 +35,8 @@ function drawMap() {
 $('#net').addEventListener('click', e => { const b = e.target.closest('.stn'); if (!b || b.disabled) return; ui(); if (sel === +b.dataset.s) return start(sel); sel = +b.dataset.s; drawMap(); });
 
 function drawHangar() {
-  const c = CRAFT[look], own = save.owned.includes(c.id), st = craftStats(c, save.up); view.showHangar(c.id);
-  $('#hangar .nm h2').textContent = c.name; $('#hangar .nm p').textContent = `${c.kind}. ${c.note}`;
+  const c = CRAFT[look], own = save.owned.includes(c.id), st = craftStats(c, save.up); view.showHangar(c.id, save.up);
+  $('#hangar .nm h2').textContent = c.name; $('#hangar .nm p').textContent = `${c.kind}. ${c.note}` + (own ? '' : ` Free when you clear stage ${c.earn}.`);
   const b = $('#pick'); b.disabled = own ? save.craft === c.id : save.bank < c.cost; b.innerHTML = own ? (save.craft === c.id ? 'Flying this' : 'Fly this') : `<span class="stars">Buy ${starSVG}${c.cost}</span>`;
   const bar = (n, v) => `<div class="bar"><span>${n}</span><u><s style="width:${Math.min(100, v * 100)}%"></s></u></div>`;
   $('#hangar .r').innerHTML = bar('Speed', (st.speed - 70) / 52) + bar('Steering', (st.grip - .7) / .95) + bar('Glide', st.glide / .45 + .03) + bar('Firepower', st.rate * st.dmg / 21) + bar('Shield', st.shield / 9) +
@@ -56,7 +56,7 @@ const ui = () => { snd.start(); snd.play({ t: 'ui' }); haptic('light'); };
 $$('[data-go]').forEach(b => b.addEventListener('click', () => { ui(); show(b.dataset.go); }));
 
 function start(i) {
-  sel = i; demo = false; paused = false; overT = 0; race = new Race(STAGES[i], stats()); view.load(race, save.craft); snd.start(); snd.song(STAGES[i].line);
+  sel = i; demo = false; paused = false; overT = 0; race = new Race(STAGES[i], stats()); view.load(race, save.craft, save.up); snd.start(); snd.song(STAGES[i].line);
   document.documentElement.style.setProperty('--line', LINES[STAGES[i].line].color);
   Object.assign(inp, { steer: 0, fire: false, pulse: false }); touch.clear(); steerId = null; show('race'); say(STAGES[i].name, STAGES[i].tip, 2.6); hud(true);
 }
@@ -69,12 +69,14 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) setPa
 function finish() {
   const q = race.result(), s = race.stage, old = save.best[s.i]; let prize = 0;
   if (q.won) { prize = [0, 10, 20, 40][q.medal] - [0, 10, 20, 40][old?.medal || 0]; prize = Math.max(0, prize); save.open = Math.max(save.open, Math.min(STAGES.length, s.i + 2)); save.best[s.i] = { time: Math.min(q.time, old?.time ?? 1e9), medal: Math.max(q.medal, old?.medal || 0) }; }
+  const won = q.won ? CRAFT.filter(c => c.earn && c.earn <= s.i + 1 && !save.owned.includes(c.id)) : [];
+  for (const c of won) { save.owned.push(c.id); save.craft = c.id; look = CRAFT.indexOf(c); }
   const sum = q.stars + q.bonus + prize; save.bank += sum; store();
   const last = s.i === STAGES.length - 1, canNext = q.won && !last, medal = ['', 'Bronze', 'Silver', 'Gold'][q.medal];
   const next = CRAFT.find(c => !save.owned.includes(c.id)), afford = next && save.bank >= next.cost;
   $('#over .panel').innerHTML = `<div class="medal">${q.won ? `<i style="background:${['', '#d99a6c', '#c9d3d8', '#ffd21f'][q.medal]}"></i>` : ''}<h2>${q.won ? (last ? 'End of the line' : `${medal} at ${s.name}`) : 'Out of time'}</h2></div>
   <div class="tally">${q.won ? `<span>Stage time</span><b>${q.time.toFixed(1)}s</b><span>Time left</span><b>${q.left.toFixed(1)}s</b>` : `<span>Distance to go</span><b>${Math.max(0, Math.round(race.track.length - race.p.s))}m</b>`}<span>Floor stars</span><b>${q.stars} of ${q.total}</b><span>From drones</span><b>${q.bonus}</b>${prize ? `<span>${medal} medal</span><b>${prize}</b>` : ''}<span><strong>Stars banked</strong></span><b>+${sum}</b></div>
-  ${!q.won ? '<p>You keep the stars. Spend them on the engine, or hold the outside wall through bends for more speed.</p>' : afford ? `<p>You can afford the ${next.name}. See the hangar.</p>` : next ? `<p>${next.cost - save.bank} more stars for the ${next.name}.</p>` : ''}
+  ${won.length ? `<p><strong>New craft: ${won.at(-1).name}.</strong> ${won.at(-1).kind}, yours for clearing stage ${won.at(-1).earn}. Your upgrades carry over.</p>` : !q.won ? '<p>You keep the stars. Spend them on the engine, or hold the outside wall through bends for more speed.</p>' : afford ? `<p>You can afford the ${next.name}. See the hangar.</p>` : next ? `<p>${next.cost - save.bank} more stars for the ${next.name}.</p>` : ''}
   <div class="row"><button class="hot" data-a="${canNext ? 'next' : 'again'}">${canNext ? 'Next stage' : 'Race again'}</button>${canNext ? '<button data-a="again" style="background:#cfe0dd">Again</button>' : ''}<button data-a="hangar" style="background:#cfe0dd">Hangar</button><button data-a="map" style="background:#cfe0dd">Map</button></div>`;
   screen = 'over'; $('#over').classList.add('on'); $('#hud').classList.remove('on');
 }

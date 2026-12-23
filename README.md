@@ -2,6 +2,8 @@
 
 An original arcade tunnel racer for iPhone and iPad: 20 stages, five craft, five upgrade tracks.
 
+Flat-shaded polygon look. You start in a bare capsule: upgrades bolt visible parts onto it, and clearing stages 3, 8, 13 and 18 awards new wings.
+
 ## Run it on an iPhone (needs a Mac with Xcode 15 or later)
 1. Open `ios/Borelight.xcodeproj`.
 2. Select the Borelight target, then Signing & Capabilities. Choose your team and change the bundle identifier from `com.example.borelight` to your own.
