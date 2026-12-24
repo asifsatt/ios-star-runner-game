@@ -1,8 +1,8 @@
 {
   "type": "module",
-  "name": "boostrider",
+  "name": "boostwave",
   "version": "1.0.0",
-  "description": "Boost Rider, an original arcade tunnel racer for iOS",
+  "description": "Boostwave, an original arcade tunnel racer for iOS",
   "scripts": {
     "build": "node build.mjs",
     "test": "node test/sim.mjs"

@@ -1,4 +1,4 @@
-# Boost Rider
+# Boostwave
 
 An original arcade tunnel racer for iPhone and iPad: 20 stages, four boss fights, a daily course, five craft, seven upgrade tracks.
 
@@ -13,8 +13,8 @@ Flat-shaded polygon look. You start in a bare capsule: upgrades bolt visible par
 ![Every ship: yours, rivals, drones and bosses](docs/ships.png)
 
 ## Run it on an iPhone (needs a Mac with Xcode 15 or later)
-1. Open `ios/BoostRider.xcodeproj`.
-2. Select the Boost Rider target, then Signing & Capabilities. Choose your team and change the bundle identifier from `com.example.boostrider` to your own.
+1. Open `ios/Boostwave.xcodeproj`.
+2. Select the Boostwave target, then Signing & Capabilities. Choose your team and change the bundle identifier from `com.example.boostwave` to your own.
 3. Plug in the phone, choose it at the top of the window, press Run.
 
 The app is a small Swift shell (`GameController.swift`) around the bundled game (`game.html`). It works offline, saves to UserDefaults, adds haptics, and pauses when you leave the app.
@@ -24,7 +24,7 @@ The app is a small Swift shell (`GameController.swift`) around the bundled game 
 - `src/track.js`: track shape and item placement. `src/sim.js`: driving, combat, scoring.
 - `src/render.js`, `src/models.js`: visuals. `src/audio.js`: sound effects and the music player. `music/`: the tracks. `src/main.js`: menus and input.
 
-`npm install && node build.mjs` writes `dist/index.html` (browser) and `ios/BoostRider/game.html` (app).
+`npm install && node build.mjs` writes `dist/index.html` (browser) and `ios/Boostwave/game.html` (app).
 
 `node web.mjs <folder>` then makes the public web version (icons are resized copies of the app icon).
 

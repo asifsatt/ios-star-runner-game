@@ -9,5 +9,5 @@ const html = fs.readFileSync('src/index.html', 'utf8').replace('/*CSS*/', () => 
 const packed = html.replace('</body>', () => Object.keys(loops).map(n => `<script type="text/plain" id="music-${n}">${fs.readFileSync(`music/${n}.mp3`).toString('base64')}</script>`).join('\n') + '\n</body>');
 if (packed === html) throw Error('no </body> to pack music into');
 fs.mkdirSync('dist', { recursive: true }); fs.writeFileSync('dist/lean.html', html);
-for (const d of ['dist', 'ios/BoostRider']) { fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(`${d}/${d === 'dist' ? 'index' : 'game'}.html`, packed); }
+for (const d of ['dist', 'ios/Boostwave']) { fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(`${d}/${d === 'dist' ? 'index' : 'game'}.html`, packed); }
 console.log('built', (html.length / 1024).toFixed(0) + ' KB, with music ' + (packed.length / 1048576).toFixed(1) + ' MB');

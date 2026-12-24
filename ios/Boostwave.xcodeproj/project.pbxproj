@@ -8,7 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		05A9ED3C4B426DD2373DF533 /* game.html in Resources */ = {isa = PBXBuildFile; fileRef = 184550FD41B240970DD4FA74 /* game.html */; };
-		514825677FEC8227DA6CFCC1 /* BoostRiderApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = B8EF9905BB40E64719486F04 /* BoostRiderApp.swift */; };
+		514825677FEC8227DA6CFCC1 /* BoostwaveApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = B8EF9905BB40E64719486F04 /* BoostwaveApp.swift */; };
 		6568073A1DCCF445EDD8C6DD /* GameController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 26216AAB8BAB6ABA4CCDC6A1 /* GameController.swift */; };
 		A1F4CD5DB4B2389069B261C1 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 8A8F1E1673D4ABC61A601969 /* Foundation.framework */; };
 		A1F8B4FA6067827F7DC42B83 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 128B14D45B40EF67220496AA /* Assets.xcassets */; };
@@ -19,8 +19,8 @@
 		184550FD41B240970DD4FA74 /* game.html */ = {isa = PBXFileReference; includeInIndex = 1; path = game.html; sourceTree = "<group>"; };
 		26216AAB8BAB6ABA4CCDC6A1 /* GameController.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = GameController.swift; sourceTree = "<group>"; };
 		8A8F1E1673D4ABC61A601969 /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS26.0.sdk/System/Library/Frameworks/Foundation.framework; sourceTree = DEVELOPER_DIR; };
-		A5186ED6C569C1CCFEF8991B /* BoostRider.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = BoostRider.app; sourceTree = BUILT_PRODUCTS_DIR; };
-		B8EF9905BB40E64719486F04 /* BoostRiderApp.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BoostRiderApp.swift; sourceTree = "<group>"; };
+		A5186ED6C569C1CCFEF8991B /* Boostwave.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Boostwave.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		B8EF9905BB40E64719486F04 /* BoostwaveApp.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BoostwaveApp.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -35,16 +35,16 @@
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
-		10A082464A5E74D2A8834525 /* BoostRider */ = {
+		10A082464A5E74D2A8834525 /* Boostwave */ = {
 			isa = PBXGroup;
 			children = (
-				B8EF9905BB40E64719486F04 /* BoostRiderApp.swift */,
+				B8EF9905BB40E64719486F04 /* BoostwaveApp.swift */,
 				26216AAB8BAB6ABA4CCDC6A1 /* GameController.swift */,
 				184550FD41B240970DD4FA74 /* game.html */,
 				128B14D45B40EF67220496AA /* Assets.xcassets */,
 			);
-			name = BoostRider;
-			path = BoostRider;
+			name = Boostwave;
+			path = Boostwave;
 			sourceTree = "<group>";
 		};
 		4DA1A761653E04310D95BAB0 /* iOS */ = {
@@ -58,7 +58,7 @@
 		7F69D9D1163C2663FCDC404E /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				A5186ED6C569C1CCFEF8991B /* BoostRider.app */,
+				A5186ED6C569C1CCFEF8991B /* Boostwave.app */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -76,16 +76,16 @@
 			children = (
 				7F69D9D1163C2663FCDC404E /* Products */,
 				7FED524F1534734E7D2F50CD /* Frameworks */,
-				10A082464A5E74D2A8834525 /* BoostRider */,
+				10A082464A5E74D2A8834525 /* Boostwave */,
 			);
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
-		852C7C267C4529789CE37BB1 /* BoostRider */ = {
+		852C7C267C4529789CE37BB1 /* Boostwave */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = 65C124C5A74CFF3A270F864F /* Build configuration list for PBXNativeTarget "BoostRider" */;
+			buildConfigurationList = 65C124C5A74CFF3A270F864F /* Build configuration list for PBXNativeTarget "Boostwave" */;
 			buildPhases = (
 				CE48B49F63A28F7E87078EC1 /* Sources */,
 				51BB6EC977F132A189DAD4E1 /* Frameworks */,
@@ -95,9 +95,9 @@
 			);
 			dependencies = (
 			);
-			name = BoostRider;
-			productName = BoostRider;
-			productReference = A5186ED6C569C1CCFEF8991B /* BoostRider.app */;
+			name = Boostwave;
+			productName = Boostwave;
+			productReference = A5186ED6C569C1CCFEF8991B /* Boostwave.app */;
 			productType = "com.apple.product-type.application";
 		};
 /* End PBXNativeTarget section */
@@ -109,7 +109,7 @@
 				LastSwiftUpdateCheck = 1600;
 				LastUpgradeCheck = 1600;
 			};
-			buildConfigurationList = B2C77267087F1418D062D8D0 /* Build configuration list for PBXProject "BoostRider" */;
+			buildConfigurationList = B2C77267087F1418D062D8D0 /* Build configuration list for PBXProject "Boostwave" */;
 			compatibilityVersion = "Xcode 3.2";
 			developmentRegion = en;
 			hasScannedForEncodings = 0;
@@ -124,7 +124,7 @@
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
-				852C7C267C4529789CE37BB1 /* BoostRider */,
+				852C7C267C4529789CE37BB1 /* Boostwave */,
 			);
 		};
 /* End PBXProject section */
@@ -146,7 +146,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				514825677FEC8227DA6CFCC1 /* BoostRiderApp.swift in Sources */,
+				514825677FEC8227DA6CFCC1 /* BoostwaveApp.swift in Sources */,
 				6568073A1DCCF445EDD8C6DD /* GameController.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -163,7 +163,7 @@
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_CFBundleDisplayName = "Boost Rider";
+				INFOPLIST_KEY_CFBundleDisplayName = "Boostwave";
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.games";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
@@ -175,7 +175,7 @@
 				IPHONEOS_DEPLOYMENT_TARGET = 16.4;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.example.boostrider;
+				PRODUCT_BUNDLE_IDENTIFIER = com.example.boostwave;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
 				SWIFT_VERSION = 5.0;
@@ -307,7 +307,7 @@
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_CFBundleDisplayName = "Boost Rider";
+				INFOPLIST_KEY_CFBundleDisplayName = "Boostwave";
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.games";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
@@ -319,7 +319,7 @@
 				IPHONEOS_DEPLOYMENT_TARGET = 16.4;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.example.boostrider;
+				PRODUCT_BUNDLE_IDENTIFIER = com.example.boostwave;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
 				SWIFT_VERSION = 5.0;
@@ -331,7 +331,7 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
-		65C124C5A74CFF3A270F864F /* Build configuration list for PBXNativeTarget "BoostRider" */ = {
+		65C124C5A74CFF3A270F864F /* Build configuration list for PBXNativeTarget "Boostwave" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				F6F3953F6EFD11028583954C /* Release */,
@@ -340,7 +340,7 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
-		B2C77267087F1418D062D8D0 /* Build configuration list for PBXProject "BoostRider" */ = {
+		B2C77267087F1418D062D8D0 /* Build configuration list for PBXProject "Boostwave" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				9E9C570488CEA2DE0CCD2445 /* Debug */,

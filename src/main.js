@@ -4,7 +4,7 @@ import { View } from './render.js';
 import { Sound } from './audio.js';
 
 const $ = q => document.querySelector(q), $$ = q => [...document.querySelectorAll(q)];
-const native = window.webkit?.messageHandlers?.boostrider;      // present only inside the iOS app
+const native = window.webkit?.messageHandlers?.boostwave;      // present only inside the iOS app
 const haptic = k => { if (save.haptics) native?.postMessage({ type: 'haptic', kind: k }); };
 const starSVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path style="fill:var(--gem,#5fae00)" d="M12 2l3 6.600 7 .9-5.200 4.800 1.400 7.100L12 17.900 5.800 21.400l1.400-7.100L2 9.500l7-.9z"/></svg>';
 
@@ -12,7 +12,7 @@ const starSVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path style="fill:v
 const SAVE_KEY = 'borelight';
 const fresh = { v: 2, fails: {}, ghost: {}, daily: {}, seen: 0, rival: true, guns: ['laser'], gun: 'laser', paints: ['red'], paint: 'red', learnt: false, calm: !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches, bank: 0, best: {}, open: 1, owned: ['pip'], craft: 'pip', up: { engine: 0, grip: 0, cannon: 0, seeker: 0, pulse: 0, hull: 0, boost: 0 }, music: true, sfx: true, haptics: true, auto: false, sens: 1 };
 let save = structuredClone(fresh);
-try { const raw = window.BOOSTRIDER_SAVE || localStorage.getItem(SAVE_KEY); if (raw) { const o = typeof raw === 'string' ? JSON.parse(raw) : raw; save = { ...structuredClone(fresh), ...o, up: { ...fresh.up, ...o.up } };
+try { const raw = window.BOOSTWAVE_SAVE || localStorage.getItem(SAVE_KEY); if (raw) { const o = typeof raw === 'string' ? JSON.parse(raw) : raw; save = { ...structuredClone(fresh), ...o, up: { ...fresh.up, ...o.up } };
   // The courses were rebuilt in version 2: medals and progress stay, old times and ghosts no longer compare.
   if (!(o.v >= 2)) { save.v = 2; save.ghost = {}; for (const b of Object.values(save.best)) b.time = null; } }  } catch { }
 function store() { const s = JSON.stringify(save); try { localStorage.setItem(SAVE_KEY, s); } catch { } native?.postMessage({ type: 'save', data: s }); }
@@ -95,7 +95,7 @@ $('#go').onclick = () => { ui(); start(sel); };
 const setPause = on => { if (screen === 'race' && on && !demo) { paused = true; $('#pause').classList.add('on'); screen = 'pause'; } else if (screen === 'pause' && !on) { paused = false; show('race'); } };
 $('#bpause').onclick = () => { ui(); setPause(true); }; $('#resume').onclick = () => { ui(); setPause(false); }; $('#restart').onclick = () => { ui(); start(run); }; $('#quit').onclick = () => { ui(); leave(run === 'daily' ? 'title' : 'map'); };
 function leave(to) { race = null; demo = true; paused = false; view.free(); show(to); }
-document.addEventListener('visibilitychange', () => { if (document.hidden) setPause(true); }); window.boostriderPause = () => setPause(true);
+document.addEventListener('visibilitychange', () => { if (document.hidden) setPause(true); }); window.boostwavePause = () => setPause(true);
 
 function finish() {
   if (run === 'practice') {
