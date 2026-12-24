@@ -1,12 +1,12 @@
 // Three.js view of a race, plus the hangar turntable.
 import * as THREE from 'three';
 import { LINES } from './data.js';
-import { STEP, R, FULL, wrap, rng } from './track.js';
+import { STEP, R, FULL, ROAD, wrap, rng } from './track.js';
 import { buildCraft, buildDrone, flare, dotTexture } from './models.js';
 
 const V = () => new THREE.Vector3(), C = h => new THREE.Color(h);
 const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
-const STAR = '#ffd21f';
+const STAR = '#9dff1f';
 
 const TRACK_VS = `
 attribute vec4 a; varying vec4 vA; varying vec3 vW; varying float vD;
@@ -18,17 +18,23 @@ uniform float time,player; uniform int style; uniform vec3 base,panel,light,fog;
 float h2(vec2 p){ p=fract(p*vec2(.1031,.1030)); p+=dot(p,p.yx+33.33); return fract((p.x+p.y)*p.x*1.7+p.y); }
 void main(){
   // One solid colour per facet. No textures and no gradients.
-  float side=floor(clamp(vA.x/vA.w*.5+.5,0.,.9999)*${SIDES}.), row=floor(vA.y/${FACET}.+.001), curl=vA.z;
+  // Facets 6 to 9 are the flat road, 6 more climb each wall.
+  float au=abs(vA.x), rd=${ROAD.toFixed(3)}, q0=au<rd?au/rd*2.:2.+(au-rd)/max(vA.w-rd,.01)*6.;
+  float side=vA.x<0.?7.-floor(min(q0,7.999)):8.+floor(min(q0,7.999)), row=floor(vA.y/${FACET}.+.001), curl=vA.z;
   float t=h2(vec2(side,row)), chk=mod(side+row,2.), k, em=0.;
   if(style==0){ k=.25+.38*chk+.3*step(.7,t); em=step(mod(row,5.),.5); }                               // cut ice, checkered
   else if(style==1){ k=.12+.5*mod(side,2.)+.25*step(.75,t); em=step(mod(row,4.),.5)*step(.5,mod(floor(side/2.),2.)); }  // plate stripes, lamp blocks
   else if(style==2){ float q=mod(side+row,4.); k=.1+.28*q; em=step(.93,t)+step(mod(row,6.),.5)*mod(side,2.); }          // spiral
   else { k=.95-.5*mod(row,2.)-.25*chk; em=step(mod(row,6.),.5); }                                      // porcelain hoops
   vec3 col=mix(base,panel,clamp(k,0.,1.));
-  float mid=abs(side-${(SIDES - 1) / 2}); 
-  if(curl<.9&&mid<1.) col=mix(col,panel,.5)*1.08;
-  if(curl<.9&&mid>${SIDES / 2 - 1}.) col=mix(light,base,mod(row,2.)*.75);                                             // kerbs
-  col=mix(col,light*(.8+.2*step(0.,sin(row*1.3-time*9.))),clamp(em,0.,1.)*step(.9,curl));
+  // Asphalt: the road through a bore, and the whole of an open deck.
+  float road=max(step(au,rd-.001),step(curl,.9));
+  vec3 tar=mix(vec3(.018),vec3(.055),mod(row,2.))+.03*step(.8,t);
+  tar=mix(tar,vec3(.42),step(abs(au-.0),.16)*step(.5,fract(vA.y/24.)));           // centre dashes
+  tar=mix(tar,vec3(.3),step(abs(au-rd+.32),.13));                                 // road edge lines
+  col=mix(col,tar,road);
+  if(curl<.9&&vA.w-au<1.1) col=mix(light,vec3(.03),mod(row,2.));                  // kerbs
+  col=mix(col,light*(.8+.2*step(0.,sin(row*1.3-time*9.))),clamp(em,0.,1.)*(1.-road));
   vec3 n=normalize(cross(dFdx(vW),dFdy(vW)));
   col*=.8+.3*dot(n,normalize(vec3(.45,.8,.35)));
   if(!gl_FrontFacing) col=base*(.45+.2*chk);
@@ -129,7 +135,7 @@ export class View {
       for (let i = c; i <= end; i++) if (i === c || i === end || i % F === 0 || tr.lift[i] > 0 || tr.solid[i] !== tr.solid[i - 1] || tr.solid[i] !== tr.solid[i + 1]) rows.push(i);
       rows.forEach((i, r) => {
         for (let w = 0; w <= W; w++) {
-          const u = (w / W * 2 - 1) * tr.half[i], o = r * (W + 1) + w; tr.place(i * STEP, u, tr.solid[i] ? tr.lift[i] : 0, p); pos.push(p.x, p.y, p.z); at.push(u, i * STEP, tr.curl[i], tr.half[i]);
+          const m = Math.abs(w - 8), u = Math.sign(w - 8) * (m <= 2 ? m / 2 * ROAD : ROAD + (m - 2) / 6 * (tr.half[i] - ROAD)), o = r * (W + 1) + w; tr.place(i * STEP, u, tr.solid[i] ? tr.lift[i] : 0, p); pos.push(p.x, p.y, p.z); at.push(u, i * STEP, tr.curl[i], tr.half[i]);
           if (r < rows.length - 1 && w < W && tr.solid[i] && tr.solid[rows[r + 1]]) { const b = o + W + 1; idx.push(o, o + 1, b, o + 1, b + 1, b); }
         }
       });
@@ -155,7 +161,7 @@ export class View {
     const col2 = new THREE.MeshStandardMaterial({ color: p.panel, roughness: .5, flatShading: true }), lamp = new THREE.MeshBasicMaterial({ color: p.light });
     for (let i = 2; i < tr.n - 1; i++) if ((tr.curl[i] > .97) !== (tr.curl[i - 1] > .97)) {
       const g = new THREE.Group(); g.add(new THREE.Mesh(new THREE.TorusGeometry(R + .9, .9, 4, SIDES), col2), new THREE.Mesh(new THREE.TorusGeometry(R + 1.7, .2, 4, SIDES), lamp));
-      const f = V(); tr.place(i * STEP, 0, R, g.position, null, null, f); g.lookAt(g.position.clone().add(f)); sc.add(g);
+      const f = V(); tr.place(i * STEP, 0, tr.axis(i * STEP), g.position, null, null, f); g.lookAt(g.position.clone().add(f)); sc.add(g);
     }
     // Finish arch
     const g = new THREE.Group(), fm = new THREE.MeshBasicMaterial({ color: '#ff6a2b' }); for (let i = 0; i < 3; i++) { const t = new THREE.Mesh(new THREE.TorusGeometry(15, .8, 4, 12), i % 2 ? col2 : fm); t.position.z = i * 5; g.add(t); }
@@ -166,7 +172,7 @@ export class View {
 
   decals(sc, tr, race) {
     // Stars: a dark socket set in the floor with a bright inlay.
-    const g = merge([[new THREE.CircleGeometry(1.5, 8), '#10242a', 0], [new THREE.ShapeGeometry(starShape(1.42, .5)), '#b85f00', .03], [new THREE.ShapeGeometry(starShape(1.2, .48)), STAR, .06]]);
+    const g = merge([[new THREE.CircleGeometry(1.5, 8), '#050607', 0], [new THREE.ShapeGeometry(starShape(1.42, .5)), '#2f7a00', .03], [new THREE.ShapeGeometry(starShape(1.2, .48)), STAR, .06]]);
     const m = this.starMesh = new THREE.InstancedMesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }), race.stars.length); m.frustumCulled = false;
     const M4 = new THREE.Matrix4(), pos = V(); race.stars.forEach((o, i) => { this.basis(tr, o.s, o.u, .36, pos, M4); M4.setPosition(pos); m.setMatrixAt(i, M4); o.i = i; }); sc.add(m);
     // Boost pads and kicker ramps follow the curve of the floor.
@@ -176,9 +182,11 @@ export class View {
       const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); q.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); q.setIndex(I); return q;
     };
     const mat = (a, b, sp) => new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { time: this.u.time, a: { value: C(a) }, b: { value: C(b) }, sp: { value: sp } }, vertexShader: 'varying vec2 v; void main(){ v=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'varying vec2 v; uniform vec3 a,b; uniform float time,sp; void main(){ float y=v.y*3.+abs(v.x-.5)*1.6-time*sp; vec3 c=mix(a,b,step(.5,fract(y))); float e=min(min(v.x,1.-v.x)*3.,min(v.y,1.-v.y)*6.); c=mix(b,c,step(.16,e)); gl_FragColor=vec4(c,1.);\n#include <colorspace_fragment>\n}' });
+    // Boost pads: a plain glowing yellow plate.
+    const pad = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { time: this.u.time }, vertexShader: 'varying vec2 v; void main(){ v=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'varying vec2 v; uniform float time; void main(){ float e=min(min(v.x,1.-v.x)*6.,min(v.y,1.-v.y)*12.); vec3 c=mix(vec3(1.,.42,.0),vec3(1.,.72+.1*sin(time*9.),.02),step(.35,e)); gl_FragColor=vec4(c,1.);\n#include <colorspace_fragment>\n}' });
     const ramps = tr.toks.filter(o => o.edge).map(o => ({ s: o.edge, u: 0 })), sum = []; for (let x = -8; x <= 8; x += 8) for (let z = 0; z < 4; z++) sum.push(...ramps.map(o => ({ s: o.s - 32 + z * 8, u: x })));
     const lifted = strip(sum, 8, 7.4, 0, 0, true);
-    for (const [geo, mt] of [[lifted, mat('#10242a', '#ffd21f', 2)], [strip(tr.pads, 12, 6, 0, -6), mat('#ff5a1f', '#ffffff', 4)], [strip(tr.kicks, 14, 6.6, 2.2, -14), mat('#10242a', '#ffd21f', 0)]]) { const q = new THREE.Mesh(geo, mt); q.frustumCulled = false; sc.add(q); }
+    for (const [geo, mt] of [[lifted, mat('#e8e8e8', '#e4371f', 2)], [strip(tr.pads, 12, 6, 0, -6), pad], [strip(tr.kicks, 14, 6.6, 2.2, -14), mat('#e8e8e8', '#e4371f', 0)]]) { const q = new THREE.Mesh(geo, mt); q.frustumCulled = false; sc.add(q); }
   }
 
   hazards(sc, tr, race, p) {
@@ -190,7 +198,7 @@ export class View {
       const mat = new THREE.MeshStandardMaterial({ color: '#2b2f3a', flatShading: true, roughness: .5, side: THREE.DoubleSide }), hot = new THREE.MeshBasicMaterial({ color: '#ff2f55', side: THREE.DoubleSide });
       for (let i = 0; i < o.n; i++) { const a = -Math.PI / 2 + i * 6.2832 / o.n;  const b = new THREE.Mesh(new THREE.ExtrudeGeometry(arcShape(1.4, R - .3, a, o.arc), { depth: .7, bevelEnabled: false, curveSegments: 5 }), mat); b.position.z = -.35; blade.add(b); const e = new THREE.Mesh(new THREE.RingGeometry(R - 1.1, R - .5, 5, 1, a, o.arc), hot); e.position.z = -.42; blade.add(e); for (const q of [a + .04, a + o.arc - .04]) { const l = new THREE.Mesh(new THREE.BoxGeometry(R - 2, .28, .82), hot); l.position.set(Math.cos(q) * (R / 2 + .5), Math.sin(q) * (R / 2 + .5), 0); l.rotation.z = q; blade.add(l); } }
       g.add(new THREE.Mesh(new THREE.IcosahedronGeometry(1.5), mat));
-      const n = V(), r = V(), f = V(); tr.place(o.s, 0, R, g.position, n, r, f); g.quaternion.setFromRotationMatrix(M4.makeBasis(r, n, f.clone().negate())); g.userData.b = blade; sc.add(g); return g;
+      const n = V(), r = V(), f = V(); tr.place(o.s, 0, tr.axis(o.s), g.position, n, r, f); g.quaternion.setFromRotationMatrix(M4.makeBasis(r, n, f.clone().negate())); g.userData.b = blade; sc.add(g); return g;
     });
   }
 
@@ -246,7 +254,7 @@ export class View {
     n = 0; for (const b of this.parts) { b.l -= dt; b.p.addScaledVector(b.v, dt); b.a += dt * 9; if (b.l > 0) { m.compose(b.p, q.setFromAxisAngle(tmp.b.set(.6, .5, .62), b.a), tmp.c.setScalar(b.z * Math.min(1, b.l * 2.5))); this.bits.setMatrixAt(n, m); this.bits.setColorAt(n++, b.c); } }
     this.parts = this.parts.filter(b => b.l > 0); this.bits.count = n; this.bits.instanceMatrix.needsUpdate = true; this.bits.instanceColor.needsUpdate = true;
     for (const x of this.flares || []) { x.userData.life -= dt; x.material.opacity = Math.max(0, x.userData.life / .3); if (x.userData.life <= 0) x.parent?.remove(x); } if (this.flares) this.flares = this.flares.filter(x => x.userData.life > 0);
-    this.pulseT += dt; this.pulse.visible = this.pulseT < .7; if (this.pulse.visible) { const k = this.pulseT / .7; const w = V(); tr.place(p.s + k * race.st.reach, 0, f.round ? R : 3, this.pulse.position, null, null, w); this.pulse.lookAt(w.add(this.pulse.position)); this.pulse.scale.setScalar(f.round ? R * .93 : 5 + k * 14); this.pulse.material.opacity = 1 - k; }
+    this.pulseT += dt; this.pulse.visible = this.pulseT < .7; if (this.pulse.visible) { const k = this.pulseT / .7; const w = V(); tr.place(p.s + k * race.st.reach, 0, f.round ? tr.axis(p.s) : 3, this.pulse.position, null, null, w); this.pulse.lookAt(w.add(this.pulse.position)); this.pulse.scale.setScalar(f.round ? R * .93 : 5 + k * 14); this.pulse.material.opacity = 1 - k; }
 
     // Camera rides the wall with the craft and lags slightly so turns read.
     const cf = tr.scalar(Math.max(0, p.s - 9), {}), dU = f.round ? wrap(p.u - this.camU, FULL) : p.u - this.camU;

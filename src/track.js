@@ -1,5 +1,9 @@
 // Track geometry and item placement. No rendering or DOM in here.
 export const STEP = 4, R = 8.5, FULL = Math.PI * R, GRAV = 22;
+// The bottom of every section is a flat road, ROAD either side of centre; the rest of a bore is round.
+export const ROAD = FULL / 4;
+// Surface tilt at arc offset u: level on the road, easing into the curve of the wall.
+export function slope(u, k) { const x = Math.min(1, Math.max(0, (Math.abs(u) / ROAD - .7) / .7)); return u * k * x * x * (3 - 2 * x); }
 export const GAPS = [0, 45, 68, 90, 112, 132];
 const BEND = [0, .002, .0036, .0051, .0064];
 
@@ -20,7 +24,12 @@ function smooth(a, r) {
 
 // The line where wall slope balances the push of a bend: the fast line.
 export function idealU(f, v) {
-  if (f.curl > .4) return clamp(-Math.atan(f.bend * v * v / GRAV) / f.k, -f.half * .8, f.half * .8);
+  if (f.curl > .4) {
+    const want = Math.atan(Math.abs(f.bend) * v * v / GRAV); let a = 0, b = f.half * .8;
+    if (Math.abs(f.bend) < 2e-4) return 0;
+    for (let i = 0; i < 12; i++) { const m = (a + b) / 2; if (slope(m, f.k) < want) a = m; else b = m; }
+    return -Math.sign(f.bend) * a;
+  }
   return clamp(-f.bend * 900, -f.half * .5, f.half * .5);
 }
 
@@ -29,6 +38,16 @@ export function parse(stage) {
     const m = /^([TOHJ])(\d+)([lr])?(\d)?([ud])?$/.exec(t);
     if (!m) throw new Error('bad token ' + t);
     return { type: m[1], n: +m[2], bend: m[3] ? BEND[+m[4]] * (m[3] === 'r' ? 1 : -1) : 0, climb: m[5] === 'u' ? 1 : m[5] === 'd' ? -1 : 0 };
+  });
+  // Wind the course: most straights become S-bends, and long bends swing back the other way.
+  const rand = rng(501 + stage.i * 37), src = toks.splice(0), lv = () => BEND[Math.min(4, 1 + (stage.i / 6 | 0) + (rand() * 2 | 0))];
+  src.forEach((t, i) => {
+    const jump = src[i + 1]?.type === 'J' || src[i - 1]?.type === 'J', edge = i === 0 || i === src.length - 1;
+    if (t.type === 'T' && !t.bend && rand() < .8 || t.type === 'O' && !t.bend && !jump && !edge) {
+      const d = rand() < .5 ? -1 : 1, parts = t.n >= 6 ? 3 : 2;
+      for (let j = 0; j < parts; j++) toks.push({ ...t, n: t.n / parts, bend: (j % 2 ? -d : d) * lv() });
+    } else if (t.type === 'T' && t.bend && t.n >= 5) toks.push({ ...t, n: t.n * .6 }, { ...t, n: t.n * .4, bend: -Math.sign(t.bend) * lv() });
+    else toks.push(t);
   });
   let tun = 0, open = 0, fixed = 0;
   for (const t of toks) {
@@ -98,7 +117,8 @@ export class Track {
   // World position (and optional surface normal / right / forward) at distance s, arc offset u, height h.
   place(s, u, h, pos, nor, right, fwd) {
     const f = this.scalar(s, this._f || (this._f = {})), a = f.i * 3, b = a + 3, t = f.t;
-    const ang = u * f.k, sn = Math.sin(ang), cs = Math.cos(ang), X = f.k < 1e-4 ? u : sn / f.k, Y = f.k < 1e-4 ? 0 : (1 - cs) / f.k;
+    const tilt = slope(u, f.k), sn = Math.sin(tilt), cs = Math.cos(tilt), flat = Math.abs(u) < ROAD, e = (flat ? ROAD : u) * f.k;
+    const X = Math.sin(e) / f.k * (flat ? u / ROAD : 1), Y = (1 - Math.cos(e)) / f.k;
     const { P, Rt, U, F } = this, o = [0, 0, 0], N = [0, 0, 0], Q = [0, 0, 0], W = [0, 0, 0];
     for (let j = 0; j < 3; j++) {
       const r = lerp(Rt[a + j], Rt[b + j], t), up = lerp(U[a + j], U[b + j], t);
@@ -112,6 +132,9 @@ export class Track {
     if (fwd) fwd.set(W[0], W[1], W[2]).normalize();
     return f;
   }
+
+  // Height of the bore's centre above the road.
+  axis(s) { const k = this.scalar(s, {}).k; return R - (1 - Math.cos(ROAD * k)) / k; }
 
   items() {
     const st = this.stage, rand = rng(7919 * (st.i + 1)), f = {}, vref = 88 + st.i;

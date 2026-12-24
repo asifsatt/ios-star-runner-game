@@ -6,7 +6,7 @@ import { Sound } from './audio.js';
 const $ = q => document.querySelector(q), $$ = q => [...document.querySelectorAll(q)];
 const native = window.webkit?.messageHandlers?.boostrider;      // present only inside the iOS app
 const haptic = k => { if (save.haptics) native?.postMessage({ type: 'haptic', kind: k }); };
-const starSVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#ffd21f" stroke="#10242a" stroke-width="1.6" stroke-linejoin="round" d="M12 2l3 6.600 7 .9-5.200 4.800 1.400 7.100L12 17.900 5.800 21.400l1.400-7.100L2 9.500l7-.9z"/></svg>';
+const starSVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#9dff1f" stroke="#10242a" stroke-width="1.6" stroke-linejoin="round" d="M12 2l3 6.600 7 .9-5.200 4.800 1.400 7.100L12 17.900 5.800 21.400l1.400-7.100L2 9.500l7-.9z"/></svg>';
 
 // Saved progress. The key is the game's first name: keep it, or players lose their saves.
 const SAVE_KEY = 'borelight';

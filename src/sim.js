@@ -1,5 +1,5 @@
 // Race simulation. Deterministic for a given input stream; emits events for sound and effects.
-import { Track, wrap, idealU, FULL, R, GRAV } from './track.js';
+import { Track, wrap, idealU, slope, ROAD, FULL, R, GRAV } from './track.js';
 const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
 export const DRONES = {
   d: { name: 'Drifter', hp: 1, speed: .45, size: 1.8, stars: 1 },
@@ -53,7 +53,7 @@ export class Race {
 
     // Sideways: thrusters, the push of the bend, and gravity pulling back to the floor.
     const steer = p.steer += (clamp(inp.steer, -1, 1) - p.steer) * Math.min(1, dt * 14);
-    const ang = p.u * f.k;
+    const ang = slope(p.u, f.k);
     let a = steer * 132 * st.grip * (p.air ? .6 : 1) - p.uv * 3.6;
     if (!p.air) a += -f.bend * p.v * p.v * (f.curl > .4 ? Math.cos(ang) : .35) - GRAV * Math.sin(ang);
     p.uv += a * dt; p.u += p.uv * dt;
@@ -119,7 +119,7 @@ export class Race {
   }
 
   blocked(o, u) {
-    const seg = 2 * Math.PI / o.n, a = ((u / R - (o.ph + o.spd * this.clock)) % seg + seg) % seg;
+    const seg = 2 * Math.PI / o.n, e = ROAD / R, at = Math.abs(u) < ROAD ? Math.atan(u / ROAD * Math.tan(e)) : u / R, a = ((at - (o.ph + o.spd * this.clock)) % seg + seg) % seg;
     return a < o.arc;
   }
   respawn() {
