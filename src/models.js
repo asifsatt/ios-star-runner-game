@@ -37,7 +37,7 @@ function loft(secs) {
 }
 
 export function buildCraft(id, up = {}) {
-  const g = new THREE.Group(), body = std('#d81f2a', { side: THREE.DoubleSide }), trim = std('#f7efe0'), dark = std('#23323a', { roughness: .6 }), glass = std('#0e2a38', { roughness: .35 });
+  const g = new THREE.Group(), body = std('#c9141b', { side: THREE.DoubleSide }), trim = std('#8d9298'), dark = std('#17191c', { roughness: .6 }), glass = std('#08090b', { roughness: .35 });
   const eng = [], jets = [], light = () => std('#9fb6bb', { side: THREE.DoubleSide });
   const box = (x, y, z) => new THREE.BoxGeometry(x, y, z);
   // The capsule, shared by every craft: a flat, square-shouldered wedge with a forked nose.
@@ -45,6 +45,10 @@ export function buildCraft(id, up = {}) {
   g.add(both(loft([[1.3, .34, .08, -.25, .05], [2.5, .15, -.1, -.2, .03]]), body, .61, 0, 0));
   g.add(M(box(.56, .12, .12), trim, 0, -.08, 1.38), M(box(2.55, .66, .12), trim, 0, .01, -.72));
   g.add(M(loft([[-.6, .3, .34, .1, .04], [-.1, .44, .55, .1, .12], [.5, .4, .43, .1, .1], [1.1, .24, .15, .05, .03]]), glass));
+  // Livery: grey keel, black deck slats and a black stripe down each fork.
+  g.add(M(loft([[-1.6, .8, -.2, -.42, .06], [.2, 1, -.24, -.46, .08], [1.25, .7, -.2, -.34, .04]]), trim));
+  for (let i = 0; i < 3; i++) g.add(both(box(.5, .05, .1), dark, .74, .31, -.3 + i * .24));
+  g.add(both(box(.1, .05, 1.1), dark, .61, .02, 1.75));
   const jet = (x, y, z, w, h) => {                        // slot engine, w and h are half sizes
     g.add(M(box(w * 2, h * 2, .34), dark, x, y, z));
     const d = M(new THREE.PlaneGeometry(w * 1.7, h * 1.4), glow('#ffd9a0'), x, y, z - .18); d.rotation.y = Math.PI; g.add(d);
@@ -53,7 +57,12 @@ export function buildCraft(id, up = {}) {
   };
   const guns = (x, y, z) => both(box(.13, .13, 1.1), dark, x, y, z);
   if (id === 'manta') { jet(.55, 0, -1.85, .36, .15); jet(-.55, 0, -1.85, .36, .15); } else jet(0, 0, -1.85, id === 'pip' ? .6 : .72, .15);
-  if (id === 'pip') g.add(guns(0, -.3, 1.2));
+  if (id === 'pip') {                                       // twin canted tail fins, side intakes and a spine
+    g.add(guns(.6, -.3, 1.2), both(plate([[0, .55], [.62, -.35], [.66, -.95], [0, -.7]], .07), body, .86, .24, -.95, 1.0));
+    g.add(both(plate([[.44, -.12], [.64, -.4], [.68, -.97], [.46, -.88]], .1), trim, .86, .26, -.95, 1.0));
+    g.add(both(loft([[-1.1, .1, .16, -.2, .03], [.2, .15, .16, -.2, .04], [.75, .05, .02, -.14, .01]]), trim, 1.3, 0, 0), both(box(.18, .22, .06), dark, 1.31, -.02, .46));
+    g.add(M(loft([[-1.5, .1, .4, .2, .02], [-.7, .16, .52, .2, .04], [-.4, .1, .5, .3, .02]]), dark));
+  }
   if (id === 'finch') { g.add(both(plate([[0, .45], [.85, 0], [.95, -.8], [0, -.95]], .08), trim, 1.18, .04, 0, .04)); g.add(guns(2.1, .06, -.1)); }
   if (id === 'kestrel') {
     g.add(both(plate([[0, .8], [1.7, -.95], [1.75, -1.6], [1.3, -1.45], [0, -.95]], .08), trim, 1.16, .02, 0, .08));
@@ -99,6 +108,11 @@ export function buildDrone(kind) {
   } else if (kind === 'r') {
     const c = M(new THREE.ConeGeometry(.95, 2.8, 6), shell); c.rotation.x = -Math.PI / 2; g.add(c); g.userData.spin = c; g.userData.axis = 'y';
     g.add(M(new THREE.TorusGeometry(.95, .16, 6, 12), red, 0, 0, .9), M(new THREE.TorusGeometry(.5, .1, 6, 12), light, 0, 0, -.2));
+  } else if (kind === 's') {        // Hauler: a blunt cargo barge seen from behind, engines toward the player
+    const hull = std('#6c7177'), blk = std('#141518');
+    g.add(M(loft([[-1.3, .72, .5, -.4, .14], [-.5, .85, .56, -.45, .16], [.9, .7, .34, -.36, .12], [1.7, .34, .06, -.24, .05]]), hull), M(new THREE.BoxGeometry(.62, .34, .8), blk, 0, .66, -.35), M(new THREE.BoxGeometry(1.2, .16, .3), blk, 0, .36, 1));
+    for (const sd of [1, -1]) g.add(M(new THREE.BoxGeometry(.42, .62, 1.7), light, 1.08 * sd, -.02, -.4), M(new THREE.BoxGeometry(.3, .44, .08), red, 1.08 * sd, -.02, -1.28), M(new THREE.BoxGeometry(.1, .7, .5), hull, 1.08 * sd, .55, -.8));
+    g.add(M(new THREE.BoxGeometry(.9, .14, .08), red, 0, -.05, -1.33)); g.userData.mats = [hull, light]; return g;
   } else {
     const c = M(new THREE.CylinderGeometry(2.4, 2.9, 1.2, 9), shell); c.rotation.x = Math.PI / 2; g.add(c);
     const arms = new THREE.Group(); g.add(arms); g.userData.spin = arms; g.userData.axis = 'z';

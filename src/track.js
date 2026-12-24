@@ -67,6 +67,13 @@ export class Track {
     toks.push({ type: 'O', n: 5, len: 600, bend: 0, climb: 0, tail: 1 });
     let s = 0;
     for (const t of toks) { t.s = s; s += t.len; }
+    // Bridges: open runs become narrow spans, kept clear of the start, the finish and jump landings.
+    this.bridges = [];
+    toks.forEach((t, i) => {
+      if (t.type !== 'O' || t.tail || t.s < 150) return;
+      const a = t.s + (toks[i - 1].type === 'J' ? 72 : 12), b = t.s + t.len - (toks[i + 1].type === 'J' ? 48 : toks[i + 1].tail ? 90 : 12), l = this.bridges.at(-1);
+      if (l && a - l.b < 30) l.b = b; else if (b - a >= 60) this.bridges.push({ a, b });
+    });
     const n = this.n = s / STEP + 1;
     this.length = s - 600;             // finish line
     this.total = s;
@@ -83,6 +90,7 @@ export class Track {
         t.edge = edge * STEP; t.land = (b - 1) * STEP;
       }
     }
+    for (const g of this.bridges) for (let i = Math.ceil(g.a / STEP); i <= g.b / STEP; i++) { curl[i] = .05; half[i] = 9; }
     this.bend = smooth(smooth(bend, 7), 7);
     this.pitch = smooth(smooth(pitch, 14), 14);
     this.curl = smooth(curl, 6); this.half = smooth(half, 6);
@@ -204,6 +212,13 @@ export class Track {
         else if (shape === 2 && f.round) waves.push({ s, u: wrap(u0 + i * 2 * FULL / n, FULL), kind });
         else waves.push({ s: s + Math.abs(m) * (shape === 3 ? 16 : 8), u: u0 + m * 5, kind });
       }
+    }
+    // Haulers: slow enemy ships that block part of the road until you shoot them or steer round.
+    const hr = rng(977 + st.i * 53);
+    for (let s = 620; s < last; s += (420 + hr() * 260) / (1 + st.i * .04)) {
+      this.scalar(s, f); if (!f.solid) continue;
+      const n = 1 + (hr() * Math.min(3, 1.6 + st.i * .12) | 0), sd = hr() < .5 ? -1 : 1, u0 = (hr() - .5) * 8;
+      for (let i = 0; i < n; i++) waves.push({ s: s + i * 14, u: u0 + sd * (i - (n - 1) / 2) * 7.5, kind: 's' });
     }
     if (st.boss) waves.push({ s: this.length - 1450, u: 0, kind: 'B' });
     const by = (a, b) => a.s - b.s;

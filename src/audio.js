@@ -25,7 +25,7 @@ export class Sound {
     if (!this.c || !this.on.sfx) return; const n = this.c.currentTime;
     switch (e.t) {
       case 'star': this.combo = n - (this.last || 0) < .6 ? Math.min(12, (this.combo || 0) + 1) : 0; this.last = n; this.tone(660 * 2 ** ([0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24, 26, 28][this.combo] / 12), 660 * 2 ** ([0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24, 26, 28][this.combo] / 12), .16, 'triangle', .3); break;
-      case 'shot': this.tone(980, 260, .09, 'square', .07); break;
+      case 'shot': this.tone(3600, 170, .17, 'sawtooth', .055); this.tone(2700, 130, .2, 'square', .035); this.tone(5200, 900, .05, 'sine', .06); break;
       case 'seek': this.tone(300, 1200, .2, 'triangle', .18); break;
       case 'hit': this.tone(340, 180, .06, 'square', .12); break;
       case 'boom': this.hiss(e.big === 2 ? 1.4 : .45, e.big === 2 ? 1800 : 2600, e.big === 2 ? .9 : .5); this.tone(150, 32, .35, 'sine', .5); break;

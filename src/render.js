@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { LINES } from './data.js';
 import { STEP, R, FULL, ROAD, wrap, rng } from './track.js';
+import { CONVERGE } from './sim.js';
 import { buildCraft, buildDrone, flare, dotTexture } from './models.js';
 
 const V = () => new THREE.Vector3(), C = h => new THREE.Color(h);
@@ -21,12 +22,12 @@ void main(){
   // Facets 6 to 9 are the flat road, 6 more climb each wall.
   float au=abs(vA.x), rd=${ROAD.toFixed(3)}, q0=au<rd?au/rd*2.:2.+(au-rd)/max(vA.w-rd,.01)*6.;
   float side=vA.x<0.?7.-floor(min(q0,7.999)):8.+floor(min(q0,7.999)), row=floor(vA.y/${FACET}.+.001), curl=vA.z;
-  float t=h2(vec2(side,row)), chk=mod(side+row,2.), k, em=0.;
-  if(style==0){ k=.25+.38*chk+.3*step(.7,t); em=step(mod(row,5.),.5); }                               // cut ice, checkered
-  else if(style==1){ k=.12+.5*mod(side,2.)+.25*step(.75,t); em=step(mod(row,4.),.5)*step(.5,mod(floor(side/2.),2.)); }  // plate stripes, lamp blocks
-  else if(style==2){ float q=mod(side+row,4.); k=.1+.28*q; em=step(.93,t)+step(mod(row,6.),.5)*mod(side,2.); }          // spiral
-  else { k=.95-.5*mod(row,2.)-.25*chk; em=step(mod(row,6.),.5); }                                      // porcelain hoops
-  vec3 col=mix(base,panel,clamp(k,0.,1.));
+  float t=h2(vec2(side,row));
+  // Broad two-tone hoops, each facet darker the higher it sits. The Crown Line is black glass with lit seams.
+  float up=abs(side-7.5)/7.5, hoop=mod(floor(row/(style==1?3.:2.)),2.);
+  vec3 col=mix(panel,light,hoop); col=mix(col,base,clamp(up*.95-.12+.07*mod(side,2.),0.,.88));
+  if(style==3){ float fu=fract(max(q0,2.)), fv=fract(vA.y/24.), w=.03+vD*.00035;
+    col=mix(base,panel,t); col=mix(col,light*(1.-.45*up),max(step(min(fu,1.-fu),w*.8),step(min(fv,1.-fv),w*.55))); }
   // Asphalt: the road through a bore, and the whole of an open deck.
   float road=max(step(au,rd-.001),step(curl,.9));
   vec3 tar=mix(vec3(.018),vec3(.055),mod(row,2.))+.03*step(.8,t);
@@ -34,10 +35,9 @@ void main(){
   tar=mix(tar,vec3(.3),step(abs(au-rd+.32),.13));                                 // road edge lines
   col=mix(col,tar,road);
   if(curl<.9&&vA.w-au<1.1) col=mix(light,vec3(.03),mod(row,2.));                  // kerbs
-  col=mix(col,light*(.8+.2*step(0.,sin(row*1.3-time*9.))),clamp(em,0.,1.)*(1.-road));
   vec3 n=normalize(cross(dFdx(vW),dFdy(vW)));
   col*=.8+.3*dot(n,normalize(vec3(.45,.8,.35)));
-  if(!gl_FrontFacing) col=base*(.45+.2*chk);
+  if(!gl_FrontFacing) col=base*(.45+.2*mod(side+row,2.));
   float fg=1.-exp(-vD*vD*.0000075); fg=floor(fg*9.+.5)/9.; col=mix(col,fog,clamp(fg,0.,1.));
   gl_FragColor=vec4(col,1.);
   #include <colorspace_fragment>
@@ -100,7 +100,7 @@ export class View {
   load(race, craft, up) {
     this.free(); this.race = race; const st = race.stage, tr = race.track, L = LINES[st.line], p = L.pal;
     const sc = this.scene = new THREE.Scene(); sc.fog = new THREE.FogExp2(p.fog, .0027); this.style = st.line;
-    sc.add(new THREE.HemisphereLight('#ffffff', p.base, 2.2)); const dl = new THREE.DirectionalLight('#fff', 1.8); dl.position.set(.4, 1, .5); sc.add(dl);
+    sc.add(new THREE.HemisphereLight('#ffffff', '#5a5f66', 2.2)); const dl = new THREE.DirectionalLight('#fff', 1.8); dl.position.set(.4, 1, .5); sc.add(dl);
     this.u = { time: { value: 0 }, player: { value: 0 }, style: { value: st.line }, base: { value: C(p.base) }, panel: { value: C(p.panel) }, light: { value: C(p.light) }, fog: { value: C(p.fog) } };
     this.trackMesh(sc, tr);
     this.sky = new THREE.Mesh(new THREE.SphereGeometry(1200, 24, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: { lo: { value: C(p.skyLo) }, hi: { value: C(p.skyHi) }, glow: { value: C(p.glow) }, time: this.u.time, style: this.u.style }, vertexShader: 'varying vec3 vP; void main(){ vP=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: SKY_FS }));
@@ -113,7 +113,10 @@ export class View {
     this.pool = {}; this.live = new Map();
     const inst = (g, m, n) => { const i = new THREE.InstancedMesh(g, m, n); i.frustumCulled = false; i.count = 0; sc.add(i); return i; };
     const add = (c, o = 1) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
-    this.shots = inst(new THREE.OctahedronGeometry(.3).scale(1, 1, 7), new THREE.MeshBasicMaterial({ color: '#fff3c4', fog: false }), 40);
+    const beam = r => new THREE.CylinderGeometry(r, r, 1, 6, 1).rotateX(Math.PI / 2);
+    this.glow = inst(beam(.34), new THREE.MeshBasicMaterial({ color: '#1690ff', transparent: true, opacity: .8, depthWrite: false, fog: false, blending: THREE.AdditiveBlending }), 40);
+    this.shots = inst(beam(.15), new THREE.MeshBasicMaterial({ color: '#f2fbff', fog: false }), 40); this.shots.renderOrder = 2;
+    this.spark = inst(new THREE.OctahedronGeometry(.62), new THREE.MeshBasicMaterial({ color: '#8fd8ff', transparent: true, opacity: .85, depthWrite: false, fog: false }), 20);
     this.darts = inst(new THREE.ConeGeometry(.34, 1.7, 4).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#5dffb0', fog: false }), 16);
     this.bolts = inst(new THREE.OctahedronGeometry(.75), new THREE.MeshBasicMaterial({ color: '#ff2f55', fog: false }), 40);
     this.halo = inst(new THREE.OctahedronGeometry(1.2), add('#ff2f55', .4), 40);
@@ -145,7 +148,38 @@ export class View {
     }
   }
 
+  // Bridges: a trussed or cable-hung span on tall piers, built from one set of instanced beams.
+  bridges(sc, tr, st) {
+    const beams = [], A = V(), B = V(), at = (s, u, h) => { const v = V(); tr.place(s, u, h, v); return v; }, bar = (a, b, w, c) => beams.push([a, b, w, c]);
+    const steel = '#8b9299', dark = '#3b4046', hot = '#c8202a', hung = st.line > 1;
+    for (const g of tr.bridges) {
+      const n = Math.max(2, Math.round((g.b - g.a) / 16)), d = (g.b - g.a) / n;
+      for (let i = 0; i <= n; i++) {
+        const s = g.a + i * d, tower = i % 4 === 0 || i === n;
+        for (const sd of [-1, 1]) {
+          const w = q => (tr.scalar(q, {}).half + .7) * sd, top = q => hung ? 3 + 13 * ((q % 4) / 2 - 1) ** 2 : 5.5;
+          if (tower) { bar(at(s, w(s), -70), at(s, w(s), 17), 1.5, dark); }
+          else bar(at(s, w(s), -1), at(s, w(s), top(i)), hung ? .22 : .5, steel);
+          if (i < n) {
+            const e = s + d, t1 = (i + 1) % 4 === 0 || i + 1 === n ? 16 : top(i + 1), t0 = tower ? 16 : top(i);
+            bar(at(s, w(s), -.9), at(e, w(e), -.9), 1.1, dark);
+            if (hung) bar(at(s, w(s), t0), at(e, w(e), t1), .45, hot);
+            else { bar(at(s, w(s), 5.5), at(e, w(e), 5.5), .6, hot); bar(at(s, w(s), i % 2 ? 5.5 : -.6), at(e, w(e), i % 2 ? -.6 : 5.5), .42, steel); }
+          }
+        }
+        const h = tr.scalar(s, {}).half + .7;
+        if (tower) { bar(at(s, -h, 16.4), at(s, h, 16.4), 1.6, hot); bar(at(s, -h, -34), at(s, h, -12), .8, dark); bar(at(s, h, -34), at(s, -h, -12), .8, dark); }
+        bar(at(s, -h, -1.5), at(s, h, -1.5), .8, dark);
+      }
+    }
+    if (!beams.length) return;
+    const m = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ color: '#fff', flatShading: true, roughness: .8 }), beams.length), M4 = new THREE.Matrix4(), Y = V().set(0, 1, 0), one = V().set(1, 1, 1);
+    beams.forEach(([a, b, w, c], i) => { const L = a.distanceTo(b); M4.lookAt(b, a, Math.abs(b.y - a.y) > L * .9 ? A.set(0, 0, 1) : Y).scale(one.set(w, w, L)).setPosition(B.addVectors(a, b).multiplyScalar(.5)); m.setMatrixAt(i, M4); m.setColorAt(i, C(c)); });
+    m.frustumCulled = false; sc.add(m);
+  }
+
   scenery(sc, tr, st, p) {
+    this.bridges(sc, tr, st);
     const rand = rng(31 * (st.i + 3)), geo = [new THREE.ConeGeometry(1, 2, 5, 1), new THREE.CylinderGeometry(.7, 1, 2, 5), new THREE.CylinderGeometry(.95, .45, 2, 6), new THREE.CylinderGeometry(.35, 1, 2, 4)][st.line];
     const N = 420, m = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ color: '#ffffff', flatShading: true, roughness: .8 }), N), M4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), pt = V(), rk = C(p.rock), bs = C(p.base), col = new THREE.Color(); let k = 0;
     const cs = []; for (let i = 0; i < tr.n; i += 5) cs.push([tr.P[i * 3], tr.P[i * 3 + 1], tr.P[i * 3 + 2]]);
@@ -219,6 +253,21 @@ export class View {
     for (let i = 0; i < n && this.parts.length < 260; i++) this.parts.push({ p: p.clone(), v: V().addScaledVector(nr, Math.random() * v).addScaledVector(r, (Math.random() - .5) * v * 1.6).addScaledVector(f, this.race.p.v * .75 + (Math.random() - .5) * v), c: C(c), l: .5 + Math.random() * .4, z, a: Math.random() * 6 });
   }
 
+  // Each laser is a long beam laid from its tail to its tip, so a pair visibly closes to one point.
+  lasers(race, tr, p) {
+    const { m, q } = this.tmp, A = this.la ||= V(), B = this.lb ||= V(), D = this.ld ||= V(), Z = this.lz ||= V().set(0, 0, 1), W = this.lw ||= V(); let n = 0, k = 0;
+    for (const b of race.shots) {
+      if (b.tgt !== undefined || n >= 40) continue;
+      const len = Math.min(26, b.s - p.s - 1.6); if (len < .5) continue;
+      const gap = d => b.off * Math.max(0, 1 - d / CONVERGE), u2 = b.off ? b.u - gap(b.d) + gap(b.d - len) : b.u - (b.uv || 0) * len / 230;
+      this.basis(tr, b.s, b.u, b.h, A, m); this.basis(tr, b.s - len, u2, b.h, B, m);
+      D.subVectors(A, B); const L = D.length(), met = b.off && b.d >= CONVERGE; q.setFromUnitVectors(Z, D.normalize()); B.add(A).multiplyScalar(.5);
+      const w = met ? 1.5 : b.uv ? .7 : 1; m.compose(B, q, W.set(w, w, L)); this.shots.setMatrixAt(n, m); this.glow.setMatrixAt(n++, m);
+      if (b.off > 0 && b.d > CONVERGE - 8 && b.d < CONVERGE + 26 && k < 20) { m.compose(A, q, W.setScalar(1.3 - Math.abs(b.d - CONVERGE) / 40)); this.spark.setMatrixAt(k++, m); }
+    }
+    for (const [im, c] of [[this.shots, n], [this.glow, n], [this.spark, k]]) { im.count = c; im.instanceMatrix.needsUpdate = true; }
+  }
+
   draw(dt) {
     const { race, tmp } = this, tr = race.track, p = race.p, { a, m, q } = tmp; this.t += dt;
     this.u.time.value = this.t; this.u.player.value = p.s;
@@ -236,7 +285,7 @@ export class View {
     // Drones
     const seen = new Set();
     for (const e of race.enemies) {
-      let d = this.live.get(e); if (!d) { d = (this.pool[e.kind] ||= []).pop() || buildDrone(e.kind); d.scale.setScalar(e.kind === 'B' ? 1.5 : 1.9); this.live.set(e, d); this.scene.add(d); d.visible = true; } seen.add(e);
+      let d = this.live.get(e); if (!d) { d = (this.pool[e.kind] ||= []).pop() || buildDrone(e.kind); d.scale.setScalar(e.kind === 'B' ? 1.5 : e.kind === 's' ? 2.1 : 1.9); this.live.set(e, d); this.scene.add(d); d.visible = true; } seen.add(e);
       this.basis(tr, e.s, e.u, e.h + Math.sin(e.t * 3) * .2, a, m); d.position.copy(a); d.quaternion.setFromRotationMatrix(m);
       const sp = d.userData.spin; if (sp) sp.rotation[d.userData.axis || 'z'] += dt * 3; for (const mt of d.userData.mats) mt.emissive.set(e.flash > 0 ? '#ffffff' : '#000000');
     }
@@ -245,7 +294,7 @@ export class View {
     tr.rotors.forEach((o, i) => { const g = this.rot[i]; g.visible = o.s > p.s - 20 && o.s < p.s + 700; g.userData.b.rotation.z = o.ph + o.spd * race.clock; });
 
     const put = (im, list, sc) => { let n = 0; for (const b of list) { if (n >= im.instanceMatrix.count) break; this.basis(tr, b.s, b.u, b.h, a, m); m.setPosition(a); if (sc) m.scale(tmp.e.setScalar(sc)); im.setMatrixAt(n++, m); } im.count = n; im.instanceMatrix.needsUpdate = true; };
-    put(this.shots, race.shots.filter(b => b.tgt === undefined)); put(this.darts, race.shots.filter(b => b.tgt !== undefined)); put(this.bolts, race.bolts, .85 + .2 * Math.sin(this.t * 30)); put(this.halo, race.bolts, 1.1);
+    this.lasers(race, tr, p); put(this.darts, race.shots.filter(b => b.tgt !== undefined)); put(this.bolts, race.bolts, .85 + .2 * Math.sin(this.t * 30)); put(this.halo, race.bolts, 1.1);
     // Speed streaks
     const fast = clamp((p.v - 50) / 90, 0, 1); let n = 0;
     for (const l of this.lines) { if (l.s < p.s - 10 || l.s > p.s + 200) { l.s = p.s + 90 + Math.random() * 90; l.u = p.u + (Math.random() - .5) * 26; l.h = 1.5 + Math.random() * 5; l.z = 3 + Math.random() * 7; } this.basis(tr, l.s, l.u, l.h, a, m); m.setPosition(a); m.scale(tmp.e.set(1, 1, l.z * (.3 + fast * (p.boost > 0 ? 2.2 : 1)))); this.streak.setMatrixAt(n++, m); }

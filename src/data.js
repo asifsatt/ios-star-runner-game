@@ -6,13 +6,13 @@
 
 export const LINES = [
   { name: 'Glacier Line', color: '#19a7b8', ink: '#ffffff', boss: 'Rime Warden',
-    pal: { base: '#1d6f86', panel: '#8fd6de', light: '#f2ffff', fog: '#5fb4c4', skyLo: '#9fdce0', skyHi: '#0d3b58', glow: '#7dffd0', rock: '#a9dbe2' } },
+    pal: { base: '#1b2b2e', panel: '#5d7f7d', light: '#8c5350', fog: '#1d3033', skyLo: '#4d7072', skyHi: '#0a1418', glow: '#8c5350', rock: '#4c6466' } },
   { name: 'Foundry Line', color: '#e4572e', ink: '#ffffff', boss: 'Slag Warden',
-    pal: { base: '#3a1f1a', panel: '#8a4a30', light: '#ffc46b', fog: '#6e2a16', skyLo: '#f08a3c', skyHi: '#3b1220', glow: '#ff5a2a', rock: '#5a2a20' } },
+    pal: { base: '#26091a', panel: '#a3200f', light: '#8a5a42', fog: '#2b0d16', skyLo: '#8a2a14', skyHi: '#14060f', glow: '#c4522a', rock: '#4a1f1c' } },
   { name: 'Reef Line', color: '#c2417c', ink: '#ffffff', boss: 'Polyp Warden',
-    pal: { base: '#0c4a48', panel: '#1f8f7d', light: '#ff9fb8', fog: '#0f5f5e', skyLo: '#2bb39a', skyHi: '#06263a', glow: '#ff6f9f', rock: '#d8648a' } },
+    pal: { base: '#1d2a12', panel: '#567a3a', light: '#77785a', fog: '#1f2d16', skyLo: '#56733c', skyHi: '#0c140a', glow: '#a8a070', rock: '#42552e' } },
   { name: 'Crown Line', color: '#5b4bb5', ink: '#ffffff', boss: 'Crown Warden',
-    pal: { base: '#4a4258', panel: '#e9dfcf', light: '#ff4d4d', fog: '#8d7f9c', skyLo: '#f0c9b8', skyHi: '#3a2a66', glow: '#ffd98a', rock: '#cbbfd2' } },
+    pal: { base: '#07040d', panel: '#150a1e', light: '#c24fbf', fog: '#0a0612', skyLo: '#1c2a55', skyHi: '#030208', glow: '#4f9cff', rock: '#2a1c3c' } },
 ];
 
 export const STAGES = [
@@ -43,17 +43,17 @@ export const STAGES = [
 
 // `earn`: clearing this stage number awards the craft free. Stars buy it sooner.
 export const CRAFT = [
-  { id: 'pip', name: 'Pip', kind: 'Bare capsule', cost: 0, speed: 84, grip: 1, glide: 0, guns: 1, shield: 3, note: 'One seat, one engine, no wings. Everything else is bolted onto this.' },
-  { id: 'finch', earn: 3, name: 'Finch', kind: 'Capsule with stub wings', cost: 80, speed: 88, grip: 1.08, glide: .16, guns: 2, shield: 3, note: 'First wings. A little lift over gaps and a cannon on each tip.' },
-  { id: 'kestrel', earn: 8, name: 'Kestrel', kind: 'Swept wings and tail', cost: 220, speed: 95, grip: 1.22, glide: .24, guns: 2, shield: 3, note: 'The sharpest handling of the five. Made for S-bends.' },
-  { id: 'manta', earn: 13, name: 'Manta', kind: 'Broad delta, twin engines', cost: 450, speed: 99, grip: 1.06, glide: .42, guns: 3, shield: 5, note: 'Glides for ages and shrugs off hits. Slower to turn.' },
-  { id: 'corona', earn: 18, name: 'Corona', kind: 'Ring wing', cost: 800, speed: 107, grip: 1.25, glide: .34, guns: 4, shield: 4, note: 'The capsule flies inside its own wing. Nothing is faster.' },
+  { id: 'pip', name: 'Pip', kind: 'Bare capsule', cost: 0, speed: 84, grip: 1, glide: 0, guns: 1, muzzle: 0.6, shield: 3, note: 'One seat, one engine, no wings. Everything else is bolted onto this.' },
+  { id: 'finch', earn: 3, name: 'Finch', kind: 'Capsule with stub wings', cost: 80, speed: 88, grip: 1.08, glide: .16, guns: 2, muzzle: 2.1, shield: 3, note: 'First wings. A little lift over gaps and a laser on each tip.' },
+  { id: 'kestrel', earn: 8, name: 'Kestrel', kind: 'Swept wings and tail', cost: 220, speed: 95, grip: 1.22, glide: .24, guns: 2, muzzle: 1.75, shield: 3, note: 'The sharpest handling of the five. Made for S-bends.' },
+  { id: 'manta', earn: 13, name: 'Manta', kind: 'Broad delta, twin engines', cost: 450, speed: 99, grip: 1.06, glide: .42, guns: 3, muzzle: 1.9, shield: 5, note: 'Glides for ages and shrugs off hits. Slower to turn.' },
+  { id: 'corona', earn: 18, name: 'Corona', kind: 'Ring wing', cost: 800, speed: 107, grip: 1.25, glide: .34, guns: 4, muzzle: 2.2, shield: 4, note: 'The capsule flies inside its own wing. Nothing is faster.' },
 ];
 
 export const UPGRADES = [
   { id: 'engine', name: 'Engine', what: 'Top speed' },
   { id: 'grip', name: 'Thrusters', what: 'Steering' },
-  { id: 'cannon', name: 'Cannon', what: 'Level 2 fans out, level 4 pierces' },
+  { id: 'cannon', name: 'Twin lasers', what: 'Level 2 adds side beams, level 4 pierces' },
   { id: 'seeker', name: 'Seeker darts', what: 'Home in while you hold Fire' },
   { id: 'pulse', name: 'Pulse coil', what: 'Faster charge, longer reach' },
   { id: 'hull', name: 'Hull', what: 'Shield cells' },
@@ -64,7 +64,7 @@ export const UP_COST = [20, 40, 70, 110, 160];
 export function craftStats(craft, up) {
   return {
     speed: craft.speed * (1 + .025 * up.engine), grip: craft.grip * (1 + .06 * up.grip), glide: craft.glide,
-    guns: craft.guns, rate: 4.5 + .7 * up.cannon, dmg: 1 + .2 * up.cannon + .15 * (craft.guns - 1),
+    guns: craft.guns, muzzle: craft.muzzle, rate: 4.5 + .7 * up.cannon, dmg: 1 + .2 * up.cannon + .15 * (craft.guns - 1),
     shield: craft.shield + Math.ceil(up.hull / 2) + (up.hull === 5 ? 1 : 0), boost: 1.3 + .25 * up.boost,
     fan: up.cannon >= 2, pierce: up.cannon >= 4,
     seek: Math.ceil((up.seeker || 0) / 2), seekCd: 3.2 - .35 * (up.seeker || 0), charge: 1 + .15 * (up.pulse || 0), reach: 260 + 25 * (up.pulse || 0),

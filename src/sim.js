@@ -6,9 +6,14 @@ export const DRONES = {
   w: { name: 'Weaver', hp: 2, speed: .55, size: 1.8, stars: 2 },
   g: { name: 'Gunner', hp: 3, speed: .5, size: 2, stars: 3 },
   r: { name: 'Rammer', hp: 2, speed: -.2, size: 1.8, stars: 2 },
+  s: { name: 'Hauler', hp: 3, speed: .3, size: 2.5, stars: 2 },
   B: { name: 'Warden', hp: 42, speed: 1, size: 3.6, stars: 40 },
 };
 export const refSpeed = i => 84 + i * 1.8;
+
+export const CONVERGE = 60;
+// Where a shot is heading: twin beams steer by the line between them, so the pair stays together.
+const aim = b => b.off ? b.u - b.off * Math.max(0, 1 - b.d / CONVERGE) : b.u;
 
 export class Race {
   constructor(stage, stats) {
@@ -100,8 +105,9 @@ export class Race {
 
     // Weapons
     if (inp.fire && p.cd <= 0) {
-      p.cd = 1 / st.rate; const n = st.guns > 1 ? 2 : 1;
-      for (let i = 0; i < n; i++) this.shots.push({ s: p.s + 3, u: p.u + (n > 1 ? (i ? 1.3 : -1.3) : 0), h: p.h + .8, life: .55, dmg: st.dmg / n, pierce: st.pierce });
+      p.cd = 1 / st.rate;
+      // Twin lasers: one from each gun, meeting CONVERGE units ahead. `off` is the gun's side of the aim line.
+      for (const d of [-1, 1]) this.shots.push({ s: p.s + 3, u: p.u + d * st.muzzle, off: d * st.muzzle, d: 0, h: p.h + .8, life: .55, dmg: st.dmg / 2, pierce: st.pierce });
       if (st.fan) for (const d of [-1, 1]) this.shots.push({ s: p.s + 3, u: p.u + d, uv: d * 16, h: p.h + .8, life: .45, dmg: st.dmg * .4 });
       this.emit('shot');
     }
@@ -178,11 +184,12 @@ export class Race {
     for (const b of this.shots) {
       const s0 = b.s; b.s += (p.v + (b.tgt ? 120 : 230)) * dt; b.life -= dt; track.scalar(b.s, f);
       let best = null, bd = 6.5;
-      for (const e of this.enemies) if (!e.dead && e.s > s0 - 2) { const d = Math.abs(this.du(e.u, b.u, f)); if (d < bd && e.s < b.s + 90) { bd = d; best = e; } }
+      for (const e of this.enemies) if (!e.dead && e.s > s0 - 2) { const d = Math.abs(this.du(e.u, aim(b), f)); if (d < bd && e.s < b.s + 90) { bd = d; best = e; } }
       if (b.tgt) { if (b.tgt.dead || b.tgt.gone) b.tgt = null; else best = b.tgt; }
       if (b.uv) b.u += b.uv * dt;
-      if (best) b.u += clamp(this.du(best.u, b.u, f), -1, 1) * (b.tgt ? 75 : b.uv ? 0 : 26) * dt;
+      if (best) b.u += clamp(this.du(best.u, aim(b), f), -1, 1) * (b.tgt ? 75 : b.uv ? 0 : 26) * dt;
       b.h += ((best ? best.h : 1) - b.h) * dt * 6;
+      if (b.off) { const gap = q => b.off * Math.max(0, 1 - q / CONVERGE), was = gap(b.d); b.d += 230 * dt; b.u += gap(b.d) - was; }
       if (f.round) b.u = wrap(b.u, FULL);
       for (const e of this.enemies) if (!e.dead && e !== b.last && e.s > s0 - 2 && e.s < b.s + 2 && Math.abs(this.du(e.u, b.u, f)) < DRONES[e.kind].size + .5) { this.damage(e, b.dmg); b.last = e; if (!b.pierce) { b.life = 0; break; } }
       if (b.life > 0) for (const o of this.shutters) if (o.hp > 0 && o.s > s0 && o.s <= b.s && Math.abs(this.du(o.u, b.u, f)) < 4) {
