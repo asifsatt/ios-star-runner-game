@@ -20,6 +20,8 @@ The app is a small Swift shell (`GameController.swift`) around the bundled game 
 
 `npm install && node build.mjs` writes `dist/index.html` (browser) and `ios/BoostRider/game.html` (app).
 
+`node web.mjs <folder>` then makes the public web version (icons are resized copies of the app icon).
+
 ## Tests
 Run `npm install && node build.mjs` first: the browser tests use the built page.
 
