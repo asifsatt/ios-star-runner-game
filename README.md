@@ -2,7 +2,7 @@
 
 An original arcade tunnel racer for iPhone and iPad: 20 stages, four boss fights, a daily course, five craft, seven upgrade tracks.
 
-Six kinds of course (time attack, star rush, rival race, chase, survival, boss fight), each with its own twist: black ice, crosswind, blackout, rockfall, low gravity, moving walls or a power surge. Tracks have forks, loops, corkscrews, long drops, collapsing bridges and four tunnel shapes. Boss fights at stages 5, 10, 15 and 20 run on an endless loop until you or the Warden is wrecked.
+Six kinds of course (time attack, star rush, rival race, chase, survival, boss fight), each with its own twist: black ice, crosswind, blackout, rockfall, low gravity, moving walls or a power surge. Tracks have forks, loops, corkscrews, long drops, jumps and four tunnel shapes. Boss fights at stages 5, 10, 15 and 20 run on an endless loop until you or the Warden is wrecked.
 
 Flat-shaded polygon look. You start in a bare capsule: upgrades bolt visible parts onto it, and clearing stages 3, 8, 13 and 18 awards new wings.
 

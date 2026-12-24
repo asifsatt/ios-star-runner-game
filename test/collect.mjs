@@ -5,9 +5,9 @@ const drive = r => { const p = r.p, st = r.st, f = r.track.scalar(p.s, {}), ice 
 let bad = 0; const lv = n => Object.fromEntries(UPGRADES.map(u => [u.id, n])), days = Array.from({ length: 20 }, (_, i) => daily(`2027-03-${String(i + 1).padStart(2, '0')}`));
 for (const [c, n] of [[0, 0], [2, 2], [4, 5]]) { let got = 0, all = 0; const miss = [];
   for (const st of [...STAGES, ...days]) {
-    const r = new Race(st, craftStats(CRAFT[c], lv(n))); r.limit = r.time = 9999; r.hurt = () => {}; r.track.waves.length = 0; r.shutters = []; r.track.rotors.length = 0; r.need = 0; r.rivals = []; const end = r.track.arena ? r.track.arena.a : 1e9; let k = 0, e0 = 0;
-    while (['race', 'count'].includes(r.state) && r.p.s < end && k++ < 60000) { r.step(1 / 90, drive(r)); r.ev.length = 0; }
-    const L = r.stars.filter(o => o.s < end - 5); got += L.filter(o => o.got).length; all += L.length; for (const o of L) if (!o.got) miss.push(`${st.name}@${o.s | 0}${r.track.fork(o.s) ? ' fork' : ''}`); if (r.falls) miss.push(st.name + ' fell');
+    const r = new Race(st, craftStats(CRAFT[c], lv(n))); r.limit = r.time = 9999; r.hurt = () => {}; r.track.waves.length = 0; r.shutters = []; r.track.rotors.length = 0; r.need = 0; r.rivals = []; const end = r.track.arena ? r.track.arena.a : 1e9; let k = 0, low = 0;
+    while (['race', 'count'].includes(r.state) && r.p.s < end && k++ < 60000) { r.step(1 / 90, drive(r)); low = Math.min(low, r.p.h); r.ev.length = 0; }
+    const L = r.stars.filter(o => o.s < end - 5); got += L.filter(o => o.got).length; all += L.length; for (const o of L) if (!o.got) miss.push(`${st.name}@${o.s | 0}${r.track.fork(o.s) ? ' fork' : ''}`); if (low < 0) miss.push(st.name + ' went below the road');
   }
   const ok = !miss.length; if (!ok) bad++; console.log(ok ? 'ok  ' : 'FAIL', `${CRAFT[c].name} level ${n}: ${got} of ${all}`, miss.slice(0, 14).join(', '));
 }

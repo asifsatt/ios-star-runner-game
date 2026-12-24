@@ -12,7 +12,7 @@ export const SHAPES = { '': [1, 0], w: [1.55, 0], t: [.76, 0], q: [1, 1], g: [1,
 export const LAP = 2304, SEAM = 252;
 // However fast you leave a ramp, you are down again within this distance of the far edge (or of a kicker), so nothing to collect is ever flown over.
 export const reach = st => st.twist === 'float' ? { gap: 100, kick: 140 } : { gap: 50, kick: 85 };
-const HOLE = 36, BEND = [0, .002, .0036, .0051, .0064];
+const BEND = [0, .002, .0036, .0051, .0064];
 
 export function rng(seed) {
   let a = seed >>> 0;
@@ -42,10 +42,10 @@ export function idealU(f, v) {
 
 export function parse(stage) {
   const toks = stage.r.split(' ').map(t => {
-    const m = /^([TOHJFCDLK])(\d+)([lr])?(\d)?([ud])?([wtqg])?$/.exec(t);
+    const m = /^([TOHJFDLK])(\d+)([lr])?(\d)?([ud])?([wtqg])?$/.exec(t);
     if (!m) throw new Error('bad token ' + t);
-    const k = m[1], type = 'LK'.includes(k) ? 'T' : 'FCD'.includes(k) ? 'O' : k;
-    return { type, kind: type === k ? '' : k, shape: m[6] || ('LK'.includes(k) ? 'g' : ''), n: +m[2], fix: k === 'L' ? 340 : k === 'C' ? 512 : 'FD'.includes(k) ? m[2] * 80 : 0, bend: m[3] ? BEND[+m[4]] * (m[3] === 'r' ? 1 : -1) : 0, climb: m[5] === 'u' ? 1 : m[5] === 'd' ? -1 : 0 };
+    const k = m[1], type = 'LK'.includes(k) ? 'T' : 'FD'.includes(k) ? 'O' : k;
+    return { type, kind: type === k ? '' : k, shape: m[6] || ('LK'.includes(k) ? 'g' : ''), n: +m[2], fix: k === 'L' ? 340 : 'FD'.includes(k) ? m[2] * 80 : 0, bend: m[3] ? BEND[+m[4]] * (m[3] === 'r' ? 1 : -1) : 0, climb: m[5] === 'u' ? 1 : m[5] === 'd' ? -1 : 0 };
   });
   // Wind the course: most straights become S-bends, and long bends swing back the other way.
   const rand = rng(501 + stage.seed * 37), src = toks.splice(0), lv = () => BEND[Math.min(4, 1 + (stage.i / 6 | 0) + (rand() * 2 | 0))];
@@ -94,7 +94,7 @@ export class Track {
     this.length = s - 600;             // finish line
     this.total = s;
     let bend = new Float32Array(n), pitch = new Float32Array(n), curl = new Float32Array(n), half = new Float32Array(n), full = new Float32Array(n), sq = new Float32Array(n), loop = new Float32Array(n), turn = new Float32Array(n), slide = new Float32Array(n);
-    this.glass = new Uint8Array(n); this.busy = new Uint8Array(n); this.med = new Float32Array(n); this.rise = new Float32Array(n); this.forks = []; this.holes = [];
+    this.glass = new Uint8Array(n); this.busy = new Uint8Array(n); this.med = new Float32Array(n); this.rise = new Float32Array(n); this.forks = [];
     const dirs = rng(311 + stage.seed * 17); let lp = 0, tw = 0, sl = 0;
     const lift = this.lift = new Float32Array(n), solid = this.solid = new Uint8Array(n).fill(1);
     for (const t of toks) {
@@ -106,11 +106,10 @@ export class Track {
       for (let i = a; i < b; i++) { const x = clamp((i - a) / (b - 1 - a), 0, 1), e = x - Math.sin(x * 2 * Math.PI) / (2 * Math.PI) * (t.kind === 'L' ? .4 : 1); loop[i] = lp + (t.kind === 'L' ? e * 2 * Math.PI : 0); slide[i] = sl + (t.kind === 'L' ? x * x * (3 - 2 * x) * 26 * dir : 0); turn[i] = tw + (t.kind === 'K' ? e * 2 * Math.PI * dir : 0); }
       if (t.kind === 'L') { lp += 2 * Math.PI; sl += 26 * dir; } if (t.kind === 'K') tw += 2 * Math.PI * dir;
       if (t.kind === 'F') this.forks.push({ a: t.s, b: t.s + t.len, side: dirs() < .5 ? -1 : 1 });
-      if (t.kind === 'C') { let sd = dirs() < .5 ? -1 : 1; for (let j = 0; j < 2; j++, sd = -sd) { const h = Math.ceil((t.s + 108 + j * 260) / 12) * 12; this.holes.push({ a: h, b: h + HOLE, side: sd }); } }
       if (t.type === 'J') {
         const edge = a + 10;
         for (let i = a; i <= edge; i++) { const x = (i - a) / 10; lift[i] = 4.5 * x * x; }
-        for (let i = edge + 1; i < b - 1; i++) solid[i] = 0;
+        for (let i = edge + 1; i < b - 1; i++) solid[i] = 0;      // still road, but flown over: nothing is placed here
         t.edge = edge * STEP; t.land = (b - 1) * STEP;
       }
     }
@@ -198,14 +197,13 @@ export class Track {
     const stars = [], pads = [], kicks = [], shutters = [], rotors = [], waves = [];
     // Things you hit must not sit where the surface is changing or missing.
     const clear = (s, r) => { for (let q = s - r; q <= s + r; q += STEP) { this.scalar(q, f); if (!f.solid || f.lift > 0) return false; } return s < this.length - 60; };
-    const star = (s, u) => { if (clear(s, 6) && !this.holes.some(h => s > h.a - 5 && s < h.b + 5 && u * h.side > -2.4)) { this.scalar(s, f); if (f.med > 0 && Math.abs(u) < f.med + 1.8) return; stars.push({ s, u: f.round ? u : clamp(u, -f.half + 2, f.half - 2) }); } };
+    const star = (s, u) => { if (clear(s, 6)) { this.scalar(s, f); if (f.med > 0 && Math.abs(u) < f.med + 1.8) return; stars.push({ s, u: f.round ? u : clamp(u, -f.half + 2, f.half - 2) }); } };
     // One smooth line for the whole stage: the fast line plus a slow weave, level through jumps, never drifting faster than DRIFT.
     const DRIFT = .13, n = this.n, want = new Float32Array(n), wr = rng(4021 + st.seed * 61); let ph = wr() * 6.28;
     for (let i = 0; i < n; i++) { this.scalar(i * STEP, f); ph += STEP / (f.round ? 100 : 88); want[i] = clamp(idealU(f, vref) + Math.sin(ph) * (f.round ? 7 : f.half * .42), 3 - f.half, f.half - 3); }
     for (const t of this.toks) if (t.type === 'J') for (let i = Math.max(0, (t.s - 70) / STEP | 0); i < Math.min(n, (t.land + 90) / STEP); i++) want[i] = 0;
-    // Lead into the star lane of a fork, and to the sound half of a collapsing bridge.
+    // Lead into the star lane of a fork.
     for (const k of this.forks) for (let i = Math.max(0, k.a / STEP - 8); i <= Math.min(n - 1, k.b / STEP + 22); i++) { this.scalar(i * STEP, f); want[i] = k.side * (f.med > 0 ? (f.med + f.half) / 2 : 8); }
-    for (const h of this.holes) for (let i = Math.max(0, (h.a - 112) / STEP); i <= Math.min(n - 1, (h.b + 112) / STEP); i++) want[i] = -h.side * 7;
     const A = this.arena, i0 = A ? A.a / STEP : n, lapN = LAP / STEP;
     if (A) for (let i = i0; i < n; i++) { this.scalar(i * STEP, f); want[i] = clamp(idealU(f, vref) + Math.sin((i - i0) / lapN * 8 * Math.PI) * (f.round ? 7 : f.half * .42), 3 - f.half, f.half - 3); }
     const w = Math.round(44 / STEP), fw = smooth(smooth(want, w), w), bw = fw.slice(), D = DRIFT * STEP;
@@ -222,11 +220,11 @@ export class Track {
         const side = this.forks.find(k => k.a === t.s).side;
         for (let s = t.s + 16; s < t.s + t.len - 10; s += s > t.s + 90 && s < t.s + t.len - 90 ? 8 : 13) { const n = stars.length; star(s, line(s)); if (stars.length > n && s > t.s + 90 && s < t.s + t.len - 90) stars[n].fork = 1; }
         for (const z of [.34, .5, .66]) { const s = t.s + t.len * z; this.scalar(s, f); pads.push({ s, u: this.lane(f, -side), fork: 1 }); }
-        for (const [z, d] of [[.46, -1], [.7, 1]]) { const s = t.s + t.len * z; this.scalar(s, f); shutters.push({ s, u: this.lane(f, side) + d * 3.2, hp: 3, fork: 1 }); }
+        for (const [z, d] of [[.46, -1], [.7, 1]]) { const s = t.s + t.len * z; this.scalar(s, f); shutters.push({ s, u: this.lane(f, side) + d * 3.2, hp: 1, fork: 1 }); }
         continue;
       }
       if (t.arena) { if (t.s < A.a + LAP) { for (let s = t.s + 24; s < t.s + t.len - 24; s += 13) if (s % 180 < 125) star(s, line(s)); if (t.type === 'T') pads.push({ s: t.s + 200, u: line(t.s + 200) }); } continue; }
-      if (t.kind) { for (let s = t.s + 20; s < t.s + t.len - 10; s += 13) star(s, line(s)); if (t.kind !== 'C') pads.push({ s: t.s + 30, u: line(t.s + 30) }); continue; }
+      if (t.kind) { for (let s = t.s + 20; s < t.s + t.len - 10; s += 13) star(s, line(s)); pads.push({ s: t.s + 30, u: line(t.s + 30) }); continue; }
       if (t.type === 'J') {
         for (const du of [0]) pads.push({ s: Math.max(20, t.s - 34), u: du });
         for (let i = 0, a = t.land + reach(st).gap + 12; i < 5; i++) star(a + i * 12, line(a + i * 12));
@@ -268,8 +266,8 @@ export class Track {
         drop(stars, { a: s - 46, b: s + 46 }); rotors.push({ s, n, arc: n === 2 ? 1.05 : 1.5 + st.i * .03, spd: (rand() < .5 ? -1 : 1) * (.5 + st.i * .035), ph: rand() * 6.28 });
       } else if (a > 1 - (st.shut || 0) * .5 * more && clear(s, 40) && !clash(s, 110)) {
         const c = idealU(f, vref);
-        shutters.push({ s, u: c + (rand() - .5) * 8, hp: 3 });
-        if (st.i > 8 && rand() < .5) shutters.push({ s, u: c + (rand() < .5 ? -1 : 1) * 12, hp: 3 });
+        shutters.push({ s, u: c + (rand() - .5) * 8, hp: 1 });
+        if (st.i > 8 && rand() < .5) shutters.push({ s, u: c + (rand() < .5 ? -1 : 1) * 12, hp: 1 });
       }
     }
     for (let s = 480; s < last; s += gap * (st.goal === 'survive' ? .7 : 1) * (330 + rand() * 160) / (Math.max(.4, st.drones) * (1 + st.i * .03))) {

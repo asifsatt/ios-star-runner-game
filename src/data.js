@@ -1,7 +1,7 @@
 // Static game data: lines (worlds), stages, craft and upgrades.
 // Stage recipe tokens, each length unit = 125m:
-//   T tunnel   O open deck   H half-pipe   J<n> ramp + gap of size n
-//   F<n> fork (n x 80m)   C collapsing bridge   D<n> long drop (n x 80m)   L loop   K<n> corkscrew tunnel
+//   T tunnel   O open deck   H half-pipe   J<n> ramp and landing road of size n
+//   F<n> fork (n x 80m)   D<n> long drop (n x 80m)   L loop   K<n> corkscrew tunnel
 //   suffix l/r + 1..4 = bend and sharpness, u/d = climb/dive, w/t/q/g = wide, tight, square or glass tunnel.
 // `goal` is what you must do, `twist` is the rule that course bends (see GOALS and TWISTS).
 // `tunnel` is the exact share of the stage that is tunnel; open lengths are scaled to hit it.
@@ -44,27 +44,27 @@ const scheme = ([panel, light, skyLo, star]) => ({ star, pal: { panel, light, sk
 export const STAGES = [
   { name: 'First Light', goal: 'race', twist: '', tip: 'Drag to steer. Bends push you up the wall: ride it, that is the fast line.', tunnel: .56, drones: .35, mix: 'd', r: 'O3 T5 T5l1w T3 O4 F4 T6r1 T4 O2 J1 O3 T6l2 T4g O3' },
   { name: 'Blue Vein', goal: 'race', twist: 'walls', tip: 'Hold Fire to clear drones. Orange shutters break too.', tunnel: .64, drones: .6, mix: 'ddw', shut: .3, r: 'O2 T6r2q T4d T5l2 O3 F4 T6t T5r2u O4r1 T7l2 O3' },
-  { name: 'Icefall', goal: 'stars', twist: 'ice', tip: 'Follow the star line. Hit the boost pad before a ramp to clear the gap.', tunnel: .52, drones: .5, mix: 'ddw', shut: .3, r: 'O3 J1 O3 T6l2d T4r1g O2 J2 O4 T6r2 H4l1 F4 T5w J1 O3' },
+  { name: 'Icefall', goal: 'stars', twist: 'ice', tip: 'Follow the star line. Hit the boost pad before a ramp to fly further.', tunnel: .52, drones: .5, mix: 'ddw', shut: .3, r: 'O3 J1 O3 T6l2d T4r1g O2 J2 O4 T6r2 H4l1 F4 T5w J1 O3' },
   { name: 'The Corkscrew', goal: 'rivals', twist: 'surge', tip: 'Shoot a rival to slow it down.', tunnel: .72, drones: .7, mix: 'dww', shut: .4, r: 'O2 T5l2 K3 T5l3 T5r3u O4 K4 T6l2d F4 T5r3q T5l2 O3' },
-  { name: 'Rime Gate', goal: 'boss', twist: 'wind', tip: 'The Rime Warden opens its eye when it fires. That is when to shoot.', tunnel: .6, drones: .6, mix: 'dwg', shut: .4, r: 'O3 T6r2 C4 T5l3 J2 O3 L1 T6 T6r2q O4l1 T6l1 O3' },
+  { name: 'Rime Gate', goal: 'boss', twist: 'wind', tip: 'The Rime Warden opens its eye when it fires. That is when to shoot.', tunnel: .6, drones: .6, mix: 'dwg', shut: .4, r: 'O3 T6r2 O4 T5l3 J2 O3 L1 T6 T6r2q O4l1 T6l1 O3' },
 
   { name: 'Ember Yard', goal: 'race', twist: 'meteors', tip: 'Rotor gates cannot be shot. Slip past the blade.', tunnel: .55, drones: .7, mix: 'dwg', shut: .5, rotor: .5, r: 'O4r1 T6l2w T4 O4l2 J2 O3 T7r2 F4 T4q H4r1 L1 T6l3 O3' },
   { name: 'Slag Run', goal: 'chase', twist: 'surge', tip: 'Stay behind the raider and keep firing.', tunnel: .6, drones: .8, mix: 'dwgr', shut: .5, rotor: .5, r: 'O2 T6d T6r3t O3 J3 O3 D4 T6l3w T5r2u H5l2 F4 T6 T4l2g O3' },
-  { name: 'Hammerfall', goal: 'survive', twist: 'float', tip: 'No clock here. Thirty stars in a row mends a shield.', tunnel: .5, drones: .7, mix: 'wgr', shut: .5, rotor: .4, r: 'O3 J2 O3 J2 O3 T7r3q T5l2 J3 O4 C4 T6l3 L1 T5 O3 J3 O3' },
+  { name: 'Hammerfall', goal: 'survive', twist: 'float', tip: 'No clock here. Thirty stars in a row mends a shield.', tunnel: .5, drones: .7, mix: 'wgr', shut: .5, rotor: .4, r: 'O3 J2 O3 J2 O3 T7r3q T5l2 J3 O4 O4 T6l3 L1 T5 O3 J3 O3' },
   { name: 'Flue Eleven', goal: 'stars', twist: 'wind', tip: 'A long climb and a longer drop.', tunnel: .7, drones: .9, mix: 'dwwgr', shut: .6, rotor: .8, r: 'O2 T7u T5l3u T5r3g O3 F4 T4l2 D5 T7d T6l3dt T5r3 K3 T5l2 O4' },
-  { name: 'The Crucible', goal: 'boss', twist: 'meteors', tip: 'The Slag Warden is armoured in the middle. Hit the vent that glows.', tunnel: .6, drones: .8, mix: 'wgr', shut: .6, rotor: .6, r: 'O3 T6r3 J3 O3 T6l3w H5r2 C4 T6q T5r2 J2 O3 T6l2 O3' },
+  { name: 'The Crucible', goal: 'boss', twist: 'meteors', tip: 'The Slag Warden is armoured in the middle. Hit the vent that glows.', tunnel: .6, drones: .8, mix: 'wgr', shut: .6, rotor: .6, r: 'O3 T6r3 J3 O3 T6l3w H5r2 O4 T6q T5r2 J2 O3 T6l2 O3' },
 
   { name: 'Tidewater', goal: 'rivals', twist: 'ice', tip: 'Half-pipes let you swing wide for stars.', tunnel: .54, drones: .9, mix: 'dwgr', shut: .6, rotor: .5, r: 'O3 H5l2 T6r2w F4 H5r3 T6l3 T5t J3 O4 L1 T6r2 H4l1 T5g O3' },
   { name: 'Coral Throat', goal: 'race', twist: 'walls', tip: 'Tight S-bends. Move early, before the wall does.', tunnel: .72, drones: .9, mix: 'wwgr', shut: .6, rotor: .7, r: 'O2 T4l3 T4r3t T4l4 T4r4 O3 F4 T6dw T5l4 K3 T5r4 T4l3u T5q O3' },
   { name: 'Lantern Drop', goal: 'chase', twist: 'dark', tip: 'Stars and pads still glow. Let them show you the way.', tunnel: .5, drones: .8, mix: 'dwgr', shut: .6, rotor: .5, r: 'O3 T6d J3 O3 J4 O3 D5 T6l3 T5r3dg J3 O4 F4 T7r3w T5 O3' },
-  { name: 'Anemone', goal: 'survive', twist: 'walls', tip: 'Rotors everywhere. Watch the blade, not the drones.', tunnel: .66, drones: .8, mix: 'wgr', shut: .5, rotor: 1.3, r: 'O2 T7r2 T6l3q H4r2 C4 T7 T6r4t O4l2 L1 T7l3 T6r2w O3' },
+  { name: 'Anemone', goal: 'survive', twist: 'walls', tip: 'Rotors everywhere. Watch the blade, not the drones.', tunnel: .66, drones: .8, mix: 'wgr', shut: .5, rotor: 1.3, r: 'O2 T7r2 T6l3q H4r2 O4 T7 T6r4t O4l2 L1 T7l3 T6r2w O3' },
   { name: 'The Undertow', goal: 'boss', twist: 'float', tip: "Shoot the Polyp Warden's pods first. They shield it.", tunnel: .6, drones: .9, mix: 'wgr', shut: .7, rotor: .8, r: 'O3 T6l4 J4 O3 D4 T6r4w F4 H5l3 T6u T5l3g J3 O3 T6r2 O3' },
 
-  { name: 'Ivory Steps', goal: 'stars', twist: 'wind', tip: 'Fast, bright and full of ramps.', tunnel: .52, drones: 1, mix: 'dwgr', shut: .7, rotor: .7, r: 'O3u J3 O3 T6r3uq J3 O3 F4 T7l3 L1 O4r2 J4 O3 T6r4g T5l3 C4 O3' },
+  { name: 'Ivory Steps', goal: 'stars', twist: 'wind', tip: 'Fast, bright and full of ramps.', tunnel: .52, drones: 1, mix: 'dwgr', shut: .7, rotor: .7, r: 'O3u J3 O3 T6r3uq J3 O3 F4 T7l3 L1 O4r2 J4 O3 T6r4g T5l3 O4 O3' },
   { name: 'Gilded Bore', goal: 'rivals', twist: 'surge', tip: 'Almost all tunnel. Hold the line and it flies by.', tunnel: .74, drones: 1.1, mix: 'wwggr', shut: .7, rotor: .9, r: 'O2 T7l3q T6r4 K4 T6l4 O3 F4 T8r2w T5l4t T5r4 L1 T6 T5l3g O3' },
-  { name: 'Halo Break', goal: 'chase', twist: 'float', tip: 'The widest gap on the network is ahead.', tunnel: .54, drones: 1, mix: 'wggr', shut: .8, rotor: .8, r: 'O3 T6r4 J4 O4 T6l4d C4 H5r3 J5 O4 L1 T6r3g F4 T6l4w J4 O3' },
+  { name: 'Halo Break', goal: 'chase', twist: 'float', tip: 'The longest jump on the network is ahead.', tunnel: .54, drones: 1, mix: 'wggr', shut: .8, rotor: .8, r: 'O3 T6r4 J4 O4 T6l4d O4 H5r3 J5 O4 L1 T6r3g F4 T6l4w J4 O3' },
   { name: 'Terminal Velocity', goal: 'race', twist: 'surge', tip: 'More boost pads than anywhere else. Good luck steering.', tunnel: .64, drones: 1.1, mix: 'wggrr', shut: .8, rotor: .9, pads: 2, r: 'O3 D5 T7d T6l4 T6r4t O4l3 J4 O3 F4 T7l4w K4 T6r4 H5l3 D4 T7r3q O3' },
-  { name: 'Crown Station', goal: 'boss', twist: 'dark', tip: 'The Crown Warden charges before its beam. Hit the core then, and move.', tunnel: .6, drones: 1.1, mix: 'wggrr', shut: .9, rotor: 1, r: 'O3 T6l4 T6r4w J4 O3 F4 D5 T7l4d K3 H5r3 J5 O4 C4 T7r4q L1 T6l3g J3 O3 T6r2 O3' },
+  { name: 'Crown Station', goal: 'boss', twist: 'dark', tip: 'The Crown Warden charges before its beam. Hit the core then, and move.', tunnel: .6, drones: 1.1, mix: 'wggrr', shut: .9, rotor: 1, r: 'O3 T6l4 T6r4w J4 O3 F4 D5 T7l4d K3 H5r3 J5 O4 O4 T7r4q L1 T6l3g J3 O3 T6r2 O3' },
 ].map((s, i) => ({ ...s, i, line: (i / 5) | 0, no: i % 5 + 1, seed: i, song: i, boss: s.goal === 'boss' ? 1 : 0, ...scheme(SCHEMES[i]) }));
 
 export const GOALS = {
@@ -102,7 +102,7 @@ export const PRACTICE = { ...STAGES[0], name: 'Practice run', goal: 'practice', 
 export function daily(day) {
   const r = rng([...day].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0, 2166136261)); for (let i = 0; i < 5; i++) r();
   const pick = a => a[r() * a.length | 0], bore = () => 'T' + (4 + (r() * 4 | 0)) + pick(['', 'l2', 'r2', 'l3', 'r3']) + pick(['', '', 'u', 'd']) + pick(['', '', '', 'w', 't', 'q', 'g']);
-  const big = ['F4', 'C4', 'L1', 'K3', 'D4', 'H5' + pick(['l2', 'r2'])].map(v => [r(), v]).sort((a, b) => a[0] - b[0]).map(v => v[1]), t = ['O3'];
+  const big = ['F4', 'O4l2', 'L1', 'K3', 'D4', 'H5' + pick(['l2', 'r2'])].map(v => [r(), v]).sort((a, b) => a[0] - b[0]).map(v => v[1]), t = ['O3'];
   for (let i = 0; i < 3; i++) { t.push(bore(), big[i], bore()); if (i !== 1) t.push('O3', pick(['J1', 'J2', 'J3']), 'O3'); } t.push(bore(), 'O3');
   const base = STAGES[r() * 20 | 0], line = r() * 4 | 0;
   return { name: 'Daily course', tip: 'One course a day, the same for everyone.', daily: day, goal: pick(['race', 'stars', 'rivals', 'chase', 'survive']), twist: pick(['walls', 'ice', 'wind', 'surge', 'meteors', 'float', 'dark']), tunnel: .6, drones: .8, mix: 'dwgr', shut: .5, rotor: .5, r: t.join(' '), i: 7, seed: 100 + (r() * 1e6 | 0), line, no: 0, song: r() * 20 | 0, star: base.star, pal: base.pal };
@@ -111,7 +111,7 @@ export function daily(day) {
 // `earn`: clearing this stage number awards the craft free. Stars buy it sooner.
 export const CRAFT = [
   { id: 'pip', name: 'Pip', kind: 'Bare capsule', cost: 0, speed: 84, grip: 1, glide: 0, guns: 1, muzzle: 0.6, shield: 3, note: 'One seat, one engine, no wings. Everything else is bolted onto this.' },
-  { id: 'finch', earn: 3, name: 'Finch', kind: 'Capsule with stub wings', cost: 80, speed: 88, grip: 1.08, glide: .16, guns: 2, muzzle: 2.1, shield: 3, note: 'First wings. A little lift over gaps and a laser on each tip.' },
+  { id: 'finch', earn: 3, name: 'Finch', kind: 'Capsule with stub wings', cost: 80, speed: 88, grip: 1.08, glide: .16, guns: 2, muzzle: 2.1, shield: 3, note: 'First wings. A little more glide off ramps and a laser on each tip.' },
   { id: 'kestrel', earn: 8, name: 'Kestrel', kind: 'Swept wings and tail', cost: 300, speed: 95, grip: 1.22, glide: .24, guns: 2, muzzle: 1.75, shield: 3, note: 'The sharpest handling of the five. Made for S-bends.' },
   { id: 'manta', earn: 13, name: 'Manta', kind: 'Broad delta, twin engines', cost: 700, speed: 99, grip: 1.06, glide: .42, guns: 3, muzzle: 1.9, shield: 5, note: 'Glides for ages and shrugs off hits. Slower to turn.' },
   { id: 'corona', earn: 18, name: 'Corona', kind: 'Ring wing', cost: 1300, speed: 107, grip: 1.25, glide: .34, guns: 4, muzzle: 2.2, shield: 4, note: 'The capsule flies inside its own wing. Nothing is faster.' },

@@ -1,5 +1,5 @@
 // Each weapon upgrade must do what the hangar says.
-import { STAGES, CRAFT, craftStats } from '../src/data.js'; import { Race } from '../src/sim.js';
+import { STAGES, CRAFT, WEAPONS, craftStats } from '../src/data.js'; import { Race } from '../src/sim.js';
 const up = o => ({ engine: 0, grip: 0, cannon: 0, hull: 0, boost: 0, seeker: 0, pulse: 0, ...o });
 const mk = (o, foes) => { const r = new Race(STAGES[0], craftStats(CRAFT[0], up(o))); r.state = 'race'; r.p.s = 100; r.p.v = 80; r.wi = 1e9; r.track.waves = []; r.shutters = []; r.enemies = foes.map(([ds, u]) => ({ kind: 'd', s: 100 + ds, u, u0: u, hp: 1, max: 1, t: 0, cd: 9, flash: 0, h: 1.3 })); return r; };
 const go = (r, inp, t = 1.6) => { for (let i = 0; i < t * 90; i++) r.step(1 / 90, inp); return r.kills; };
@@ -12,4 +12,5 @@ const pl = o => { const r = mk(o, [[380, 0]]); r.p.pulse = 1; r.step(1 / 90, { s
 const gapAt = d => { const r = mk({}, []); r.step(1 / 90, F); const [a, b] = r.shots; while (a.d < d) r.step(1 / 90, { ...F, fire: false }); return b.u - a.u; };
 T.push(['beams start apart, close in and meet', gapAt(1) > 1 && gapAt(30) < .7 && gapAt(30) > .4 && Math.abs(gapAt(62)) < 1e-6]);
 for (const c of CRAFT) { const r = new Race(STAGES[0], craftStats(c, up({}))); r.state = 'race'; r.p.s = 100; r.p.v = 80; r.track.waves = []; r.shutters = []; r.enemies = [20, 45, 90].map(d => ({ kind: 'd', s: 100 + d, u: 0, u0: 0, hp: 1, max: 1, t: 0, cd: 9, flash: 0, h: 1.3 })); r.wi = 1e9; T.push([c.name + ' hits near, mid and far', go(r, F, 1.3) === 3]); }
+for (const W of WEAPONS) { const r = mk({}, []); r.st = { ...r.st, weapon: W.id, rate: r.st.rate * W.rate, dmg: .1 }; let n = 0; while (!r.shots.length && n++ < 900) r.step(1 / 90, { ...F }); r.shutters = [{ s: r.p.s + 45, u: 0, hp: 1 }]; for (let i = 0; i < 40; i++) r.step(1 / 90, { ...F, fire: false }); T.push([W.name + ' breaks a wall with one hit', r.shutters[0].hp === 0 && r.hits === 0]); }
 for (const [n, v] of T) { console.log(v ? 'ok  ' : 'FAIL', n); if (!v) process.exitCode = 1; }

@@ -50,7 +50,6 @@ export class Sound {
       case 'wreck': case 'fall': this.tone(420, 40, .9, 'sawtooth', .2); break;
       case 'blast': this.hiss(.4, 2200, .45); this.tone(130, 34, .3, 'sine', .45); break;
       case 'flee': this.tone(180, 1500, .8, 'sawtooth', .16); this.hiss(.8, 5200, .3); break;
-      case 'crack': this.hiss(.35, 900, .7); this.tone(90, 40, .3, 'square', .16); break;
       case 'thud': this.tone(110, 28, .3, 'sine', .6); this.hiss(.25, 900, .4); break;
       case 'charge': this.tone(120, 1400, 1.4, 'sawtooth', .09); break;
       case 'beam': this.tone(900, 240, 1.5, 'sawtooth', .13); this.hiss(1.4, 3000, .25); break;

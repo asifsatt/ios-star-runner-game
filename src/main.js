@@ -177,7 +177,7 @@ const TIPS = id => { const keys = document.body.classList.contains('keys') || !m
   star: ['Follow the stars', 'They buy upgrades. Take 20 in a row and each one counts double.'],
   fire: ['Shoot', keys ? 'Hold Space to fire at the drones ahead.' : 'Hold Fire to shoot the drones ahead.'],
   wall: ['Ride the wall', 'Bends push you up the side. That is the fast line.'],
-  jump: ['Ramp ahead', 'Hit the yellow boost pad to clear the gap.'],
+  jump: ['Ramp ahead', 'Hit the yellow boost pad to fly further.'],
   fork: ['Pick a lane', 'One side has all the stars. The other has boost pads.'],
   pulse: ['Pulse is ready', keys ? 'Press Shift to clear everything ahead.' : 'Tap Pulse to clear everything ahead.'],
 }[id]; };
@@ -185,12 +185,12 @@ function react(ev) {
   for (const e of ev) {
     snd.play(e);
     if (e.t === 'go') say('Go'); if (e.t === 'boost') haptic('medium'); if (e.t === 'star') haptic('soft');
-    if (e.t === 'hurt') { flash = 1; haptic('heavy'); } if (e.t === 'wreck') { say('Wrecked'); haptic('error'); } if (e.t === 'fall') { e.hole ? say('The deck gave way', 'Orange panels drop. Keep to the solid side.', 1.8) : say('Missed the gap', 'Hit a boost pad before the ramp.', 1.6); haptic('error'); }
+    if (e.t === 'hurt') { flash = 1; haptic('heavy'); } if (e.t === 'wreck') { say('Wrecked'); haptic('error'); }
     if (e.t === 'tip') { queue = []; say(...TIPS(e.id), 3); }
     if (e.t === 'flee') say('It broke away', 'Catch it again. Boost pads help.', 2);
     if (e.t === 'warn') { queue = []; snd.boss = race.stage.line === 3 ? 'crownboss' : 'boss'; say(LINES[race.stage.line].boss, ['Shoot when the green eye opens.', 'Its vents glow green in turn. Hit the lit one.', 'Break all three pods, then hit the core.', 'Hit the green core while it charges, then dodge the beam.'][race.stage.line], 3); } if (e.t === 'boss') snd.boss = null; if (e.t === 'boss') say('Warden down', '40 stars', 2.4); if (e.t === 'boom' || e.t === 'land') haptic('medium');
     if (e.t === 'fork' && run !== 'practice') { queue = []; say('Fork ahead', '', 1.1); }
-    if (e.t === 'crack') haptic('medium'); if (e.t === 'chain') say(`Stars x${e.n}`, '', .9); if (e.t === 'mend') say('Shield mended', '', 1);
+    if (e.t === 'chain') say(`Stars x${e.n}`, '', .9); if (e.t === 'mend') say('Shield mended', '', 1);
     if (e.t === 'done') { queue = []; say(race.goal === 'chase' ? 'Raider down' : race.goal === 'boss' ? 'Line open' : race.goal === 'rivals' ? `${nth(race.placed)} place` : 'Station reached', '', 3); haptic('success'); } if (e.t === 'fail') { queue = []; say({ time: 'Out of time', stars: 'Not enough stars', place: `${nth(race.placed)} place`, away: 'It got away', wreck: 'Shields gone' }[race.why], '', 3); }
   }
 }

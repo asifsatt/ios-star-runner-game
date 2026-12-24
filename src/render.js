@@ -140,7 +140,6 @@ export class View {
   trackMesh(sc, tr) {
     const mat = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: this.u, vertexShader: TRACK_VS, fragmentShader: TRACK_FS }), W = SIDES, ROWS = 21, F = FACET / STEP, p = V();
     const sheet = new THREE.MeshBasicMaterial({ color: tr.stage.pal.light, transparent: true, opacity: .13, side: THREE.DoubleSide, depthWrite: false });
-    const holed = (a, b, w) => tr.holes.some(h => a * STEP >= h.a && b * STEP <= h.b && (h.side > 0 ? w >= 8 : w < 8));
     this.chunks = []; this.rows = []; this.verts = new Map();
     for (let c = 0; c < tr.n - 1; c += ROWS) {
       // One row per facet, plus extra rows where a ramp or gap needs an exact edge.
@@ -149,23 +148,15 @@ export class View {
       for (const i of rows) if (i !== this.rows.at(-1)) this.rows.push(i);
       rows.forEach((i, r) => {
         for (let w = 0; w <= W; w++) {
-          const u = tr.col(i, w), nx = rows[r + 1], o = r * (W + 1) + w; tr.place(i * STEP, u, tr.solid[i] ? tr.lift[i] : 0, p); pos.push(p.x, p.y, p.z); at.push(u, i * STEP, tr.curl[i], tr.half[i]); bt.push(tr.med[i], tr.glass[i]);
-          if (nx !== undefined && ((w === 7 || w === 8) && Math.max(tr.med[i], tr.med[nx]) > .25 || holed(i, nx, w))) continue;
-          if (r < rows.length - 1 && w < W && tr.solid[i] && tr.solid[rows[r + 1]]) { const b = o + W + 1; idx.push(o, o + 1, b, o + 1, b + 1, b); if (tr.glass[i] && tr.glass[nx] && (w < 6 || w > 9)) pane.push(o, o + 1, b, o + 1, b + 1, b); }
+          const u = tr.col(i, w), nx = rows[r + 1], o = r * (W + 1) + w; tr.place(i * STEP, u, tr.lift[i], p); pos.push(p.x, p.y, p.z); at.push(u, i * STEP, tr.curl[i], tr.half[i]); bt.push(tr.med[i], tr.glass[i]);
+          if (nx !== undefined && ((w === 7 || w === 8) && Math.max(tr.med[i], tr.med[nx]) > .25)) continue;
+          if (r < rows.length - 1 && w < W) { const b = o + W + 1; idx.push(o, o + 1, b, o + 1, b + 1, b); if (tr.glass[i] && tr.glass[nx] && (w < 6 || w > 9)) pane.push(o, o + 1, b, o + 1, b + 1, b); }
         }
       });
       if (!idx.length) continue;
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('a', new THREE.Float32BufferAttribute(at, 4)); g.setAttribute('b', new THREE.Float32BufferAttribute(bt, 2)); g.setIndex(idx); g.computeBoundingSphere();
       const m = new THREE.Mesh(g, mat); m.userData.s = c * STEP; sc.add(m); this.chunks.push(m);
       if (pane.length) { const q = new THREE.BufferGeometry(); q.setAttribute('position', g.attributes.position); q.setIndex(pane); q.computeBoundingSphere(); const x = new THREE.Mesh(q, sheet); x.renderOrder = 1; m.add(x); }
-    }
-    // Loose bridge panels: the same corners as the hole they cover, so they fit exactly until they drop.
-    this.slabs = [];
-    const plate = ['#b5622a', '#4a3a34'].map(c => new THREE.MeshStandardMaterial({ color: c, flatShading: true, side: THREE.DoubleSide, roughness: .9 }));
-    for (const h of tr.holes) for (let j = 0, i = h.a / STEP; i < h.b / STEP; i += F, j++) for (let w = h.side > 0 ? 8 : 0, k = 0; k < 8; k += 2, w += 2) {
-      const P = []; for (const [r, c] of [[i, w], [i, w + 1], [i, w + 2], [i + F, w], [i + F, w + 1], [i + F, w + 2]]) { tr.place(r * STEP, tr.col(r, c), 0, p); P.push(p.clone()); }
-      const mid = P[1].clone().add(P[4]).multiplyScalar(.5), g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P.flatMap(q => [q.x - mid.x, q.y - mid.y, q.z - mid.z]), 3)); g.setIndex([0, 1, 3, 1, 4, 3, 1, 2, 4, 2, 5, 4]); g.computeVertexNormals();
-      const m = new THREE.Mesh(g, plate[(j + k / 2) % 2]); m.position.copy(mid); m.userData = { h, mid, late: j * .07 + (k % 4) * .03, s: i * STEP, tilt: (k % 4 ? 1 : -1) * (1 + j * .4) }; sc.add(m); this.slabs.push(m);
     }
   }
 
@@ -259,7 +250,7 @@ export class View {
     u = tr.curl[a] > .97 && tr.curl[b] > .97 ? wrap(u, half) : clamp(u, .05 - half, half - .05);
     const U = w => tr.col(a, w) * (1 - t) + tr.col(b, w) * t; let w = 0; while (w < 15 && U(w + 1) <= u) w++;
     const fx = clamp((u - U(w)) / (U(w + 1) - U(w)), 0, 1);
-    const at = (i, w) => { const k = i * 17 + w; let p = this.verts.get(k); if (!p) { p = V(); tr.place(i * STEP, tr.col(i, w), tr.solid[i] ? tr.lift[i] : 0, p); this.verts.set(k, p); } return p; };
+    const at = (i, w) => { const k = i * 17 + w; let p = this.verts.get(k); if (!p) { p = V(); tr.place(i * STEP, tr.col(i, w), tr.lift[i], p); this.verts.set(k, p); } return p; };
     const p01 = at(a, w + 1), p10 = at(b, w), o = fx + t <= 1 ? at(a, w) : at(b, w + 1), k = fx + t <= 1 ? [fx, t] : [1 - t, 1 - fx];
     const e1 = this.se1 ||= V(), e2 = this.se2 ||= V(), n = this.sn ||= V(), f = this.sf ||= V();
     e1.subVectors(p01, o); e2.subVectors(p10, o); out.copy(o).addScaledVector(e1, k[0]).addScaledVector(e2, k[1]);
@@ -330,7 +321,6 @@ export class View {
       if (e.t === 'blast') { this.burst(e.s, e.u, 16, '#5dffb0', 20, 1.2); const f = flare('#5dffb0', 10); tr.place(e.s, e.u, 1.2, f.position); f.userData.life = .3; this.scene.add(f); (this.flares ||= []).push(f); }
       if (e.t === 'flee') this.burst(e.s, e.u, 40, '#c9ced4', 22, 1.8);
       if (e.t === 'thud') { this.burst(e.s, e.u, 14, '#b9a58c', 16, 1.3); this.shake = Math.max(this.shake, .4); }
-      if (e.t === 'crack') this.shake = Math.max(this.shake, .5);
       if (e.t === 'land') this.shake = Math.max(this.shake, .3);
       if (e.t === 'pulse') { this.pulseT = 0; this.shake = .6; }
     }
@@ -360,14 +350,14 @@ export class View {
     this.u.time.value = this.t; this.u.player.value = p.s;
     for (const c of this.chunks) c.visible = c.userData.s > p.s - 120 && c.userData.s < p.s + 760;
     // Craft
-    const f = tr.scalar(p.s, {}), solid = f.solid;
+    const f = tr.scalar(p.s, {});
     this.basis(tr, p.s, p.u, p.h + .95 + Math.sin(this.t * 5) * .05, a, m); const cr = this.craft;
     cr.position.copy(a); cr.quaternion.setFromRotationMatrix(m); this.roll += (p.steer * .55 + clamp(p.uv * .012, -.3, .3) - this.roll) * Math.min(1, dt * 9);
     cr.rotateZ(this.roll); cr.rotateY(-p.steer * .16); cr.rotateX(p.air ? clamp(-p.vh * .014, -.3, .3) : f.lift > .1 ? -.25 : 0);
     if (p.dead > 0) cr.rotateZ(p.dead * 9);
-    cr.visible = !(p.inv > 0 && p.dead <= 0 && (this.t * 14 | 0) % 2) && !(p.dead > 0 && !p.fell && p.dead < 1.3);
+    cr.visible = !(p.inv > 0 && p.dead <= 0 && (this.t * 14 | 0) % 2) && !(p.dead > 0 && p.dead < 1.3);
     this.flame(cr, p.boost > 0 ? 1.9 : race.state === 'count' ? .4 : .9);
-    this.shadow.visible = !!solid && cr.visible; if (solid) { this.basis(tr, p.s, p.u, f.lift + .34, a, m); this.shadow.position.copy(a); this.shadow.quaternion.setFromRotationMatrix(m); this.shadow.rotateX(-Math.PI / 2); const z = 2.6 * Math.max(.4, 1 - (p.h - f.lift) * .06); this.shadow.scale.set(z * 1.2, z, 1); }
+    this.shadow.visible = cr.visible; { this.basis(tr, p.s, p.u, f.lift + .34, a, m); this.shadow.position.copy(a); this.shadow.quaternion.setFromRotationMatrix(m); this.shadow.rotateX(-Math.PI / 2); const z = 2.6 * Math.max(.4, 1 - (p.h - f.lift) * .06); this.shadow.scale.set(z * 1.2, z, 1); }
 
     // Drones
     const seen = new Set();
@@ -387,7 +377,6 @@ export class View {
     // Rivals, the ghost of your best run, loose panels and the Crown Warden's beam.
     race.rivals.forEach((r, i) => { const g = this.pack[i]; g.visible = r.s > p.s - 25 && r.s < p.s + 420; if (!g.visible) return; this.basis(tr, r.s, r.u, r.h + .95, a, m); g.position.copy(a); g.quaternion.setFromRotationMatrix(m); if (r.stun > 0) g.rotateZ(Math.sin(this.t * 24) * .3); this.flame(g, r.stun > 0 ? .2 : 1); });
     if (this.ghost) { const L = this.trail, x = race.clock / .2, i = x | 0, A = L[i], B = L[i + 1]; this.ghost.visible = !!B && race.state === 'race' && A[0] > p.s - 12 && A[0] < p.s + 400 && Math.abs(A[0] - p.s) > 3; if (this.ghost.visible) { const t = x - i, h = tr.scalar(A[0], {}).half; this.basis(tr, A[0] + (B[0] - A[0]) * t, A[1] + wrap(B[1] - A[1], h) * t, A[2] + (B[2] - A[2]) * t + .95, a, m); this.ghost.position.copy(a); this.ghost.quaternion.setFromRotationMatrix(m); } }
-    for (const q of this.slabs) { const { h, mid, late, tilt } = q.userData, z = race.clock - (race.drop[h.a] ?? 1e9), y = z - .35 - late; q.visible = q.userData.s > p.s - 60 && q.userData.s < p.s + 700 && y < 3; if (!q.visible) continue; q.position.copy(mid); q.rotation.set(0, 0, 0); if (y > 0) { q.position.y -= 24 * y * y; q.rotation.set(y * tilt, 0, y * tilt * .7); } else if (z > 0) q.position.y += (Math.random() - .5) * .3; }
     { const b = race.beam, e = race.boss; let n = 0; if (b && e && !e.dead) { const A = this.la ||= V(), B = this.lb ||= V(), D = this.ld ||= V(), W = this.lw ||= V(), Z = this.lz ||= V().set(0, 0, 1), w = b.on ? 1.7 + .4 * Math.sin(this.t * 40) : .2; for (; n < 14; n++) { const s = e.s - n * 5; this.basis(tr, s, b.u, 1.1, A, m); this.basis(tr, s - 5, b.u, 1.1, B, m); D.subVectors(A, B); const l = D.length(); q.setFromUnitVectors(Z, D.normalize()); m.compose(A.add(B).multiplyScalar(.5), q, W.set(w, w, l)); this.ray.setMatrixAt(n, m); } } this.ray.count = n; this.ray.instanceMatrix.needsUpdate = true; }
     this.lasers(race, tr, p); put(this.darts, race.shots.filter(b => b.tgt !== undefined)); put(this.skips, race.shots.filter(b => b.mine)); put(this.bolts, race.bolts, .85 + .2 * Math.sin(this.t * 30)); put(this.halo, race.bolts, 1.1);
     // Speed streaks
