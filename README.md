@@ -35,6 +35,7 @@ Run `npm install && node build.mjs` first: the browser tests use the built page.
 - `node test/sim.mjs 0 20 1 30` also plays 30 daily courses. Each row shows a normal player, a player with no upgrades and a slow driver.
 - `node test/shop.mjs`: every upgrade level does something and can be earned in one playthrough.
 - `node test/arms.mjs`: every weapon on every course, chase length, the practice run and reduced motion.
+- `node test/collect.mjs`: every star on every course can be collected in one run, and enemy ships leave time to react.
 - `node test/arena.mjs`: the boss arena repeats with no seam.
 - `node test/path.mjs`: the star line never turns sharply.
 - `node test/features.mjs <dir>`: pictures of every track piece, twist and boss.

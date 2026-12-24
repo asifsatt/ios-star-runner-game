@@ -10,6 +10,8 @@ export const SHAPES = { '': [1, 0], w: [1.55, 0], t: [.76, 0], q: [1, 1], g: [1,
 // A Warden fight happens on a lap that repeats for ever. The lap is LAP long and begins inside a tunnel; the race is moved
 // back one lap from SEAM metres into the next one, where nothing outside the tunnel is in view and the road is identical.
 export const LAP = 2304, SEAM = 252;
+// However fast you leave a ramp, you are down again within this distance of the far edge (or of a kicker), so nothing to collect is ever flown over.
+export const reach = st => st.twist === 'float' ? { gap: 100, kick: 140 } : { gap: 50, kick: 85 };
 const HOLE = 36, BEND = [0, .002, .0036, .0051, .0064];
 
 export function rng(seed) {
@@ -43,7 +45,7 @@ export function parse(stage) {
     const m = /^([TOHJFCDLK])(\d+)([lr])?(\d)?([ud])?([wtqg])?$/.exec(t);
     if (!m) throw new Error('bad token ' + t);
     const k = m[1], type = 'LK'.includes(k) ? 'T' : 'FCD'.includes(k) ? 'O' : k;
-    return { type, kind: type === k ? '' : k, shape: m[6] || ('LK'.includes(k) ? 'g' : ''), n: +m[2], fix: k === 'L' ? 340 : k === 'C' ? 372 : 'FD'.includes(k) ? m[2] * 80 : 0, bend: m[3] ? BEND[+m[4]] * (m[3] === 'r' ? 1 : -1) : 0, climb: m[5] === 'u' ? 1 : m[5] === 'd' ? -1 : 0 };
+    return { type, kind: type === k ? '' : k, shape: m[6] || ('LK'.includes(k) ? 'g' : ''), n: +m[2], fix: k === 'L' ? 340 : k === 'C' ? 512 : 'FD'.includes(k) ? m[2] * 80 : 0, bend: m[3] ? BEND[+m[4]] * (m[3] === 'r' ? 1 : -1) : 0, climb: m[5] === 'u' ? 1 : m[5] === 'd' ? -1 : 0 };
   });
   // Wind the course: most straights become S-bends, and long bends swing back the other way.
   const rand = rng(501 + stage.seed * 37), src = toks.splice(0), lv = () => BEND[Math.min(4, 1 + (stage.i / 6 | 0) + (rand() * 2 | 0))];
@@ -104,7 +106,7 @@ export class Track {
       for (let i = a; i < b; i++) { const x = clamp((i - a) / (b - 1 - a), 0, 1), e = x - Math.sin(x * 2 * Math.PI) / (2 * Math.PI) * (t.kind === 'L' ? .4 : 1); loop[i] = lp + (t.kind === 'L' ? e * 2 * Math.PI : 0); slide[i] = sl + (t.kind === 'L' ? x * x * (3 - 2 * x) * 26 * dir : 0); turn[i] = tw + (t.kind === 'K' ? e * 2 * Math.PI * dir : 0); }
       if (t.kind === 'L') { lp += 2 * Math.PI; sl += 26 * dir; } if (t.kind === 'K') tw += 2 * Math.PI * dir;
       if (t.kind === 'F') this.forks.push({ a: t.s, b: t.s + t.len, side: dirs() < .5 ? -1 : 1 });
-      if (t.kind === 'C') { let sd = dirs() < .5 ? -1 : 1; for (let j = 0; j < 3; j++, sd = -sd) { const h = Math.ceil((t.s + 40 + j * 120) / 12) * 12; this.holes.push({ a: h, b: h + HOLE, side: sd }); } }
+      if (t.kind === 'C') { let sd = dirs() < .5 ? -1 : 1; for (let j = 0; j < 2; j++, sd = -sd) { const h = Math.ceil((t.s + 108 + j * 260) / 12) * 12; this.holes.push({ a: h, b: h + HOLE, side: sd }); } }
       if (t.type === 'J') {
         const edge = a + 10;
         for (let i = a; i <= edge; i++) { const x = (i - a) / 10; lift[i] = 4.5 * x * x; }
@@ -201,9 +203,9 @@ export class Track {
     const DRIFT = .13, n = this.n, want = new Float32Array(n), wr = rng(4021 + st.seed * 61); let ph = wr() * 6.28;
     for (let i = 0; i < n; i++) { this.scalar(i * STEP, f); ph += STEP / (f.round ? 100 : 88); want[i] = clamp(idealU(f, vref) + Math.sin(ph) * (f.round ? 7 : f.half * .42), 3 - f.half, f.half - 3); }
     for (const t of this.toks) if (t.type === 'J') for (let i = Math.max(0, (t.s - 70) / STEP | 0); i < Math.min(n, (t.land + 90) / STEP); i++) want[i] = 0;
-    // Keep to the safe lane of a fork, and to the sound half of a collapsing bridge.
-    for (const k of this.forks) for (let i = Math.max(0, k.a / STEP - 8); i <= Math.min(n - 1, k.b / STEP + 22); i++) { this.scalar(i * STEP, f); want[i] = -k.side * (f.med > 0 ? (f.med + f.half) / 2 : 8); }
-    for (const h of this.holes) for (let i = Math.max(0, (h.a - 42) / STEP); i <= Math.min(n - 1, (h.b + 42) / STEP); i++) want[i] = -h.side * 6.5;
+    // Lead into the star lane of a fork, and to the sound half of a collapsing bridge.
+    for (const k of this.forks) for (let i = Math.max(0, k.a / STEP - 8); i <= Math.min(n - 1, k.b / STEP + 22); i++) { this.scalar(i * STEP, f); want[i] = k.side * (f.med > 0 ? (f.med + f.half) / 2 : 8); }
+    for (const h of this.holes) for (let i = Math.max(0, (h.a - 112) / STEP); i <= Math.min(n - 1, (h.b + 112) / STEP); i++) want[i] = -h.side * 7;
     const A = this.arena, i0 = A ? A.a / STEP : n, lapN = LAP / STEP;
     if (A) for (let i = i0; i < n; i++) { this.scalar(i * STEP, f); want[i] = clamp(idealU(f, vref) + Math.sin((i - i0) / lapN * 8 * Math.PI) * (f.round ? 7 : f.half * .42), 3 - f.half, f.half - 3); }
     const w = Math.round(44 / STEP), fw = smooth(smooth(want, w), w), bw = fw.slice(), D = DRIFT * STEP;
@@ -213,14 +215,13 @@ export class Track {
     // Where a deck is narrower than the tunnel beside it, ease the line in early rather than at the join.
     { const lim = new Float32Array(n); for (let i = 0; i < n; i++) lim[i] = this.curl[i] > .97 ? 1e3 : this.half[i] - 3; for (let i = 1; i < n; i++) lim[i] = Math.min(lim[i], lim[i - 1] + .08 * STEP); for (let i = n - 2; i >= 0; i--) lim[i] = Math.min(lim[i], lim[i + 1] + .08 * STEP); const q = smooth(path.map((v, i) => clamp(v, -lim[i], lim[i])), 5); path.set(q); }
     if (A) for (let i = i0 + lapN + 50; i < n; i++) path[i] = path[i - lapN];
-    for (const k of this.forks) for (let i = k.a / STEP; i <= k.b / STEP; i++) if (this.med[i] > 0) path[i] = -k.side * Math.max(-k.side * path[i], this.med[i] + 2.6);
+    for (const k of this.forks) for (let i = k.a / STEP; i <= k.b / STEP; i++) if (this.med[i] > 0) path[i] = k.side * Math.max(k.side * path[i], this.med[i] + 2.6);
     for (const t of this.toks) {
       if (t.tail) continue;
-      if (t.kind === 'F') {        // clear lane: a few stars. Climbing lane: a double row, pads and shutters to dodge.
+      if (t.kind === 'F') {        // every star is in the climbing lane, with shutters to shoot; every pad is in the other
         const side = this.forks.find(k => k.a === t.s).side;
-        for (let s = t.s + 16; s < t.s + t.len - 10; s += 26) star(s, line(s));
-        for (let s = t.s + 112; s < t.s + t.len - 100; s += 13) { this.scalar(s, f); for (const d of [-2, 2]) { const n = stars.length; star(s, this.lane(f, side) + d); if (stars.length > n) stars[n].fork = 1; } }
-        for (const z of [.36, .6]) { const s = t.s + t.len * z; this.scalar(s, f); pads.push({ s, u: this.lane(f, side), fork: 1 }); }
+        for (let s = t.s + 16; s < t.s + t.len - 10; s += s > t.s + 90 && s < t.s + t.len - 90 ? 8 : 13) { const n = stars.length; star(s, line(s)); if (stars.length > n && s > t.s + 90 && s < t.s + t.len - 90) stars[n].fork = 1; }
+        for (const z of [.34, .5, .66]) { const s = t.s + t.len * z; this.scalar(s, f); pads.push({ s, u: this.lane(f, -side), fork: 1 }); }
         for (const [z, d] of [[.46, -1], [.7, 1]]) { const s = t.s + t.len * z; this.scalar(s, f); shutters.push({ s, u: this.lane(f, side) + d * 3.2, hp: 3, fork: 1 }); }
         continue;
       }
@@ -228,7 +229,7 @@ export class Track {
       if (t.kind) { for (let s = t.s + 20; s < t.s + t.len - 10; s += 13) star(s, line(s)); if (t.kind !== 'C') pads.push({ s: t.s + 30, u: line(t.s + 30) }); continue; }
       if (t.type === 'J') {
         for (const du of [0]) pads.push({ s: Math.max(20, t.s - 34), u: du });
-        for (let i = 0; i < 5; i++) star(t.land + 24 + i * 12, line(t.land + 24 + i * 12));
+        for (let i = 0, a = t.land + reach(st).gap + 12; i < 5; i++) star(a + i * 12, line(a + i * 12));
         continue;
       }
       let s = t.s + 50 + rand() * 30, step = 0;
@@ -245,6 +246,13 @@ export class Track {
         s += 50 + rand() * 70;
       }
     }
+    // Nothing to collect lies under a jump, or at a blade you must steer round.
+    const air = this.air = this.toks.filter(t => t.type === 'J').map(t => ({ a: t.edge, b: t.land + reach(st).gap }));
+    for (let i = kicks.length; i--;) if (air.some(z => kicks[i].s > z.a - 40 && kicks[i].s < z.b + 20) || kicks.some((o, j) => j < i && Math.abs(o.s - kicks[i].s) < reach(st).kick + 60)) kicks.splice(i, 1);
+    for (const k of kicks) air.push({ a: k.s - 14, b: k.s + reach(st).kick });
+    const drop = (list, z) => { for (let i = list.length; i--;) if (list[i].s > z.a - 4 && list[i].s < z.b + 6) list.splice(i, 1); };
+    for (const z of air) { drop(stars, z); drop(pads, z); }
+    { let e = -1e9; const q = stars.sort((a, b) => a.s - b.s).filter(o => { const ok = o.s - e > 7; if (ok) e = o.s; return ok; }); stars.splice(0, stars.length, ...q); }
     // The start of the next lap holds the same things as this one, so moving back a lap cannot be seen.
     if (A) for (const list of [stars, pads]) list.push(...list.filter(o => o.s >= A.a && o.s < A.a + LAP && o.s + LAP < this.length - 40).map(o => ({ ...o, s: o.s + LAP, u: line(o.s + LAP) })));
     // Hazards on their own cadence, nothing in the opening stretch.
@@ -257,7 +265,7 @@ export class Track {
       const a = rand();
       if (f.round && Math.abs(f.half - FULL) < .5 && f.sq < .01 && a < (st.rotor || 0) * .75 && clear(s, 60) && !clash(s, 130)) {
         const n = st.i > 12 && rand() < .5 ? 2 : 1;
-        rotors.push({ s, n, arc: n === 2 ? 1.05 : 1.5 + st.i * .03, spd: (rand() < .5 ? -1 : 1) * (.5 + st.i * .035), ph: rand() * 6.28 });
+        drop(stars, { a: s - 46, b: s + 46 }); rotors.push({ s, n, arc: n === 2 ? 1.05 : 1.5 + st.i * .03, spd: (rand() < .5 ? -1 : 1) * (.5 + st.i * .035), ph: rand() * 6.28 });
       } else if (a > 1 - (st.shut || 0) * .5 * more && clear(s, 40) && !clash(s, 110)) {
         const c = idealU(f, vref);
         shutters.push({ s, u: c + (rand() - .5) * 8, hp: 3 });
@@ -266,29 +274,29 @@ export class Track {
     }
     for (let s = 480; s < last; s += gap * (st.goal === 'survive' ? .7 : 1) * (330 + rand() * 160) / (Math.max(.4, st.drones) * (1 + st.i * .03))) {
       const kind = st.mix[rand() * st.mix.length | 0], n = kind === 'd' ? 3 + (rand() * 3 | 0) : kind === 'w' ? 2 : 1;
-      const u0 = (rand() - .5) * 14;
+      const u0 = (rand() - .5) * 14, id = s;
       // Drifters fly in formation: a column, a vee, or a ring round the bore.
       const shape = kind === 'd' ? rand() * 3 | 0 : 3; this.scalar(s, f);
       for (let i = 0; i < n; i++) {
         const m = i - (n - 1) / 2;
-        if (shape === 0) waves.push({ s: s + i * 11, u: u0, kind });
-        else if (shape === 2 && f.round) waves.push({ s, u: wrap(u0 + i * 2 * f.half / n, f.half), kind });
-        else waves.push({ s: s + Math.abs(m) * (shape === 3 ? 16 : 8), u: u0 + m * 5, kind });
+        if (shape === 0) waves.push({ s: s + i * 11, u: u0, kind, w: id, o: i * 11 });
+        else if (shape === 2 && f.round) waves.push({ s, u: wrap(u0 + i * 2 * f.half / n, f.half), kind, w: id, o: 0 });
+        else waves.push({ s: s + Math.abs(m) * (shape === 3 ? 16 : 8), u: u0 + m * 5, kind, w: id, o: Math.abs(m) * (shape === 3 ? 16 : 8) });
       }
     }
-    // Haulers: slow enemy ships that block part of the road until you shoot them or steer round.
+    // Haulers: heavy enemy ships that block part of the road until you shoot them or steer round.
     const hr = rng(977 + st.seed * 53);
     for (let s = 620; s < last; s += (420 + hr() * 260) / (1 + st.i * .04)) {
       this.scalar(s, f); if (!f.solid || near(s, 30)) continue;
       const n = 1 + (hr() * Math.min(3, 1.6 + st.i * .12) | 0), sd = hr() < .5 ? -1 : 1, u0 = (hr() - .5) * 8;
-      for (let i = 0; i < n; i++) waves.push({ s: s + i * 14, u: u0 + sd * (i - (n - 1) / 2) * 7.5, kind: 's' });
+      for (let i = 0; i < n; i++) waves.push({ s: s + i * 14, u: u0 + sd * (i - (n - 1) / 2) * 7.5, kind: 's', w: s, o: i * 14 });
     }
     if (st.goal === 'chase') waves.push({ s: 200, u: 0, kind: 'C' });
     if (st.boss) waves.push({ s: A.a + 160, u: 0, kind: 'B' });
     if (st.practice) {
       const T = this.toks.filter(t => t.type === 'T'); waves.length = shutters.length = kicks.length = 0;
-      for (let i = 0; i < 3; i++) waves.push({ s: T[0].s + 210 + i * 14, u: 0, kind: 'd' }); for (let i = 0; i < 7; i++) waves.push({ s: T[2].s + 230 + (i % 3) * 12, u: (i - 3) * 4, kind: 'd' });
-      const J = this.toks.find(t => t.type === 'J'); this.tips = [[14, 'steer'], [T[0].s * .55, 'star'], [T[0].s + 20, 'fire'], [T[1].s + 10, 'wall'], [J.s - 210, 'jump'], [this.forks[0].a - 120, 'fork'], [T[2].s - 10, 'pulse']];
+      for (let i = 0; i < 3; i++) waves.push({ s: T[0].s + 210 + i * 14, u: 0, kind: 'd', w: 1, o: i * 14 }); for (let i = 0; i < 7; i++) waves.push({ s: T[2].s + 230 + (i % 3) * 12, u: (i - 3) * 4, kind: 'd', w: 2, o: (i % 3) * 12 });
+      const J = this.toks.find(t => t.type === 'J'); this.tips = [[14, 'steer'], [T[0].s * .55, 'star'], [T[0].s + 20, 'fire'], [T[1].s + 10, 'wall'], [J.s - 210, 'jump'], [this.forks[0].a - 300, 'fork'], [T[2].s - 10, 'pulse']];
     }
     const by = (a, b) => a.s - b.s;
     shutters.forEach(o => { this.scalar(o.s, f); if (!f.round) o.u = clamp(o.u, -f.half + 4, f.half - 4); else o.u = wrap(o.u, f.half); o.c = o.u; o.ph = o.s * .37; if (st.twist === 'walls' && !o.fork) o.sway = f.round ? 6 : Math.max(0, Math.min(6, f.half - 5)); });

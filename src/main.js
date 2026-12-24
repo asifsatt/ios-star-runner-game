@@ -121,7 +121,7 @@ function finish() {
   const hint = { time: 'Spend stars on the engine, or hold the outside wall through bends for more speed.', stars: 'Follow the line of stars, and take the star lane at forks.', place: 'Shoot rivals to slow them, and hit every boost pad.', away: 'Line up behind the raider and keep firing. The Cannon upgrade helps most.', wreck: s.boss ? 'Only the green part takes full damage. In a boss fight, 20 stars in a row mends a shield.' : 'Collect 30 stars in a row to mend a shield.' }[q.why];
   const help = helpFor(run);
   $('#over .panel').innerHTML = `<div class="medal">${q.won ? `<i style="background:${['', '#d99a6c', '#c9d3d8', '#ffd21f'][q.medal]}"></i>` : ''}<h2>${q.won ? day ? `${medal} on today's course` : `${medal} at ${s.name}` : lost}</h2></div>
-  <div class="tally">${q.won ? line('Time', q.time.toFixed(1) + 's') : ''}${detail}${line('Floor stars', `${q.stars} of ${q.total}`)}${q.combo ? line(`Combo bonus, best ${q.best} in a row`, q.combo) : ''}${line('From targets', q.bonus)}${prize ? line(day && !old ? 'Medal and daily prize' : `${medal} medal`, prize) : ''}<span><strong>Stars banked</strong></span><b>+${sum}</b></div>
+  <div class="tally">${q.won ? line('Time', q.time.toFixed(1) + 's') : ''}${detail}${line('Floor stars', q.total ? `${q.stars} of ${q.total}` : q.stars)}${q.combo ? line(`Combo bonus, best ${q.best} in a row`, q.combo) : ''}${line('From targets', q.bonus)}${prize ? line(day && !old ? 'Medal and daily prize' : `${medal} medal`, prize) : ''}<span><strong>Stars banked</strong></span><b>+${sum}</b></div>
   ${won.length ? `<p><strong>New craft: ${won.at(-1).name}.</strong> ${won.at(-1).kind}, yours for clearing stage ${won.at(-1).earn}. Your upgrades carry over.</p>` : !q.won ? `<p>You keep the stars. ${hint}${help ? ' The next try is a little easier.' : ''}</p>` : afford ? `<p>You can afford the ${next.name}. See the hangar.</p>` : next ? `<p>${next.cost - save.bank} more stars for the ${next.name}.</p>` : ''}
   <div class="row"><button class="hot" data-a="${tale ? 'tale' : canNext ? 'next' : 'again'}">${tale ? 'Continue' : canNext ? 'Next stage' : 'Race again'}</button>${canNext && !tale ? '<button data-a="again" style="background:#cfe0dd">Again</button>' : ''}<button data-a="hangar" style="background:#cfe0dd">Hangar</button><button data-a="${day ? 'title' : 'map'}" style="background:#cfe0dd">${day ? 'Menu' : 'Map'}</button></div>`;
   screen = 'over'; $('#over').classList.add('on'); $('#hud').classList.remove('on'); chapter = tale;
@@ -165,6 +165,9 @@ function hud(force) {
   const key = p.shield + race.st.shield * 20; if (key !== cellN || force) { cellN = key; $('#cells').innerHTML = Array.from({ length: race.st.shield }, (_, i) => `<i class="${i >= p.shield ? 'x' : p.shield === 1 ? 'last' : ''}"></i>`).join(''); }
   const n = race.score + race.bonus; if (force || $('#hs').dataset.n != n) { $('#hs').dataset.n = n; $('#hs').innerHTML = `<span class="stars">${starSVG}${n}</span>`; }
   $('#spd').innerHTML = `${Math.round(p.v * 9)} <small>km/h${p.line > .6 ? ', on the line' : ''}</small>`;
+  // Fork cards: which lane is which, and the one you are heading into.
+  const fk = race.track.forks.find(k => p.s > k.a - 300 && p.s < k.a + 100); $('#forks').classList.toggle('on', !!fk);
+  if (fk) for (const [q, sd] of [['#fl', -1], ['#fr', 1]]) { const el = $(q), star = sd === fk.side, c = star ? 'st' : 'go'; if (el.dataset.k !== c) { el.dataset.k = c; el.innerHTML = `<u>${sd < 0 ? '&#9664;' : '&#9654;'}</u><b>${star ? 'Stars' : 'Speed'}</b>`; } el.style.background = star ? race.stage.star : ''; el.classList.toggle('sel', p.u * sd > 1.5); }
   $('#puls').style.setProperty('--q', p.pulse * 100 + '%'); $('#puls').classList.toggle('full', p.pulse >= 1); $('#fire').classList.toggle('dn', inp.fire); if (p.heat !== undefined) $('#fire').style.setProperty('--q', (p.heat || 0) * 100 + '%'); $('#stick i').style.transform = `translateX(${(tSteer || kSteer) * 40}px)`;
   const b = race.boss || race.raider, bb = $('#bossb'); bb.style.display = b && !b.dead && !b.gone ? 'block' : 'none'; if (b) { bb.firstElementChild.textContent = race.boss ? LINES[race.stage.line].boss : 'Raider'; $('#bossb s').style.transform = `scaleX(${Math.max(0, b.hp / b.max)})`; }
   $('#flash').style.opacity = flash * (save.calm ? .15 : .5);
@@ -175,7 +178,7 @@ const TIPS = id => { const keys = document.body.classList.contains('keys') || !m
   fire: ['Shoot', keys ? 'Hold Space to fire at the drones ahead.' : 'Hold Fire to shoot the drones ahead.'],
   wall: ['Ride the wall', 'Bends push you up the side. That is the fast line.'],
   jump: ['Ramp ahead', 'Hit the yellow boost pad to clear the gap.'],
-  fork: ['Pick a lane', 'The star sign has more stars and more trouble.'],
+  fork: ['Pick a lane', 'One side has all the stars. The other has boost pads.'],
   pulse: ['Pulse is ready', keys ? 'Press Shift to clear everything ahead.' : 'Tap Pulse to clear everything ahead.'],
 }[id]; };
 function react(ev) {
@@ -186,7 +189,7 @@ function react(ev) {
     if (e.t === 'tip') { queue = []; say(...TIPS(e.id), 3); }
     if (e.t === 'flee') say('It broke away', 'Catch it again. Boost pads help.', 2);
     if (e.t === 'warn') { queue = []; snd.boss = race.stage.line === 3 ? 'crownboss' : 'boss'; say(LINES[race.stage.line].boss, ['Shoot when the green eye opens.', 'Its vents glow green in turn. Hit the lit one.', 'Break all three pods, then hit the core.', 'Hit the green core while it charges, then dodge the beam.'][race.stage.line], 3); } if (e.t === 'boss') snd.boss = null; if (e.t === 'boss') say('Warden down', '40 stars', 2.4); if (e.t === 'boom' || e.t === 'land') haptic('medium');
-    if (e.t === 'fork' && run !== 'practice') { const r = e.side > 0 ? 'right' : 'left', l = e.side > 0 ? 'left' : 'right'; queue = []; say('Fork ahead', `Stars and shutters ${r}. Clear road ${l}.`, 1.6); }
+    if (e.t === 'fork' && run !== 'practice') { queue = []; say('Fork ahead', '', 1.1); }
     if (e.t === 'crack') haptic('medium'); if (e.t === 'chain') say(`Stars x${e.n}`, '', .9); if (e.t === 'mend') say('Shield mended', '', 1);
     if (e.t === 'done') { queue = []; say(race.goal === 'chase' ? 'Raider down' : race.goal === 'boss' ? 'Line open' : race.goal === 'rivals' ? `${nth(race.placed)} place` : 'Station reached', '', 3); haptic('success'); } if (e.t === 'fail') { queue = []; say({ time: 'Out of time', stars: 'Not enough stars', place: `${nth(race.placed)} place`, away: 'It got away', wreck: 'Shields gone' }[race.why], '', 3); }
   }

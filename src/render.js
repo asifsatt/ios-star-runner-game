@@ -134,7 +134,7 @@ export class View {
     this.camU = 0; this.camH = 0; this.roll = 0; this.r.compile(sc, this.cam);
   }
   free() {
-    this.scene?.traverse(o => { o.geometry?.dispose(); if (o.material && o.material.map !== dotTexture()) o.material.dispose?.(); if (o.isInstancedMesh) o.dispose(); }); this.scene = null;
+    this.scene?.traverse(o => { o.geometry?.dispose(); if (o.material && o.material.map !== dotTexture()) { o.material.map?.dispose(); o.material.dispose?.(); } if (o.isInstancedMesh) o.dispose(); }); this.scene = null;
   }
 
   trackMesh(sc, tr) {
@@ -199,21 +199,30 @@ export class View {
     m.frustumCulled = false; sc.add(m);
   }
 
-  // Forks: a striped nose where the deck splits, a signpost over each lane, hoops on the clear lane and piers under the climbing one.
+  // Forks: a lit gantry with a named board over each lane, a tall striped nose where the deck splits, coloured hoops down both lanes
+  // and piers under the climbing one. Star lane in the star colour, speed lane in boost yellow, the same as the cards on screen.
   splits(sc, tr, st, p) {
     if (!tr.forks.length) return; const star = C(st.star), P = V(), n = V(), r = V(), f = V(), M4 = new THREE.Matrix4(), f0 = {};
     const grey = new THREE.MeshStandardMaterial({ color: '#8b9299', flatShading: true, roughness: .8 }), gem = new THREE.MeshBasicMaterial({ color: star, fog: false }), hot = new THREE.MeshBasicMaterial({ color: '#ffd21f', fog: false }), dark = new THREE.MeshStandardMaterial({ color: '#3b4046', flatShading: true });
     const put = (geo, mat, s, u, h, turn = 0) => { const m = new THREE.Mesh(geo, mat); tr.place(s, u, h, P, n, r, f); m.position.copy(P); f.crossVectors(n, r); m.quaternion.setFromRotationMatrix(M4.makeBasis(r.clone().negate(), n, f)); m.rotateZ(turn); sc.add(m); return m; };
-    const shape = new THREE.Shape(); for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5, q = i % 2 ? .95 : 2.2; shape[i ? 'lineTo' : 'moveTo'](Math.sin(a) * q, Math.cos(a) * q); }
-    const starGeo = new THREE.ShapeGeometry(shape), board = new THREE.BoxGeometry(8, 5.4, .4), bar = new THREE.BoxGeometry(5, 1, .5), post = new THREE.BoxGeometry(.5, 40, .5), arch = new THREE.TorusGeometry(8.6, .28, 4, 9, Math.PI);
-    gem.side = hot.side = THREE.DoubleSide;
+    const sign = (word, color, sd) => {
+      const c = document.createElement('canvas'); c.width = 512; c.height = 288; const x = c.getContext('2d'); x.fillStyle = color; x.fillRect(0, 0, 512, 288); x.fillStyle = x.strokeStyle = '#10181c'; x.lineWidth = 14; x.strokeRect(16, 16, 480, 256);
+      x.font = 'italic 800 118px "Barlow Condensed",sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(word, 256, 90);
+      x.beginPath(); if (word === 'STARS') for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5, q = i % 2 ? 26 : 60; x.lineTo(256 - sd * 70 + Math.sin(a) * q, 206 - Math.cos(a) * q); } else for (const [u, v] of [[14, -60], [-34, 10], [-4, 10], [-16, 60], [36, -14], [6, -14]]) x.lineTo(256 - sd * 70 + u, 206 + v); x.fill();
+      x.beginPath(); for (const [u, v] of [[0, -20], [50, -20], [50, -54], [112, 0], [50, 54], [50, 20], [0, 20]]) x.lineTo(256 + sd * (10 + u), 206 + v); x.fill();
+      const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return new THREE.MeshBasicMaterial({ map: t, fog: false, side: THREE.DoubleSide });
+    };
+    const board = new THREE.PlaneGeometry(15, 8.4).rotateY(Math.PI), post = new THREE.BoxGeometry(.5, 40, .5), arch = new THREE.TorusGeometry(8.6, .42, 4, 9, Math.PI), leg = new THREE.BoxGeometry(.9, 17, .9);
+    gem.side = hot.side = THREE.DoubleSide; const boards = {};
     for (const k of tr.forks) {
-      const s = k.a + 66; tr.scalar(k.a + 78, f0); put(new THREE.OctahedronGeometry(1.7), hot, k.a + 72, 0, 1.6);
+      const s = k.a + 52; tr.scalar(s, f0);
       for (const sd of [-1, 1]) {
-        const risk = sd === k.side; tr.scalar(s, f0); const u = sd * 9; put(board, dark, s, u, 10.5); put(risk ? starGeo : bar, risk ? gem : grey, s - .6, u, 10.5);
-        for (const x of [-4, 4]) put(new THREE.BoxGeometry(.35, 9, .35), grey, s, u + x, 4.6);
+        const risk = sd === k.side, m = risk ? gem : hot;
+        put(board, boards[risk + ':' + sd] ||= sign(risk ? 'STARS' : 'SPEED', risk ? st.star : '#ffd21f', sd), s, sd * 8.4, 13.2);
+        put(leg, dark, s + .8, sd * (f0.half - .3), 8); put(new THREE.BoxGeometry(16, .7, .7), m, s + .3, sd * 8.4, 17.9); put(new THREE.BoxGeometry(16, .7, .7), m, s + .3, sd * 8.4, 8.5);
+        for (let q = k.a + 112; q < k.b - 90; q += 24) { tr.scalar(q, f0); put(arch, m, q, tr.lane(f0, sd), 0); if (risk) for (const x of [-4, 4]) put(post, dark, q, tr.lane(f0, sd) + x, -20.4); }
       }
-      for (let q = k.a + 110; q < k.b - 100; q += 24) { tr.scalar(q, f0); put(arch, grey, q, tr.lane(f0, -k.side), 0); for (const x of [-4, 4]) put(post, dark, q, tr.lane(f0, k.side) + x, -20.4); }
+      for (let j = 0; j < 7; j++) put(new THREE.BoxGeometry(2.6, 1.3, 1.6), j % 2 ? dark : hot, k.a + 74, 0, .7 + j * 1.3);
     }
   }
 
@@ -272,6 +281,16 @@ export class View {
     }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(new THREE.BufferAttribute(new Uint32Array(I), 1));
     this.starAll = g.index.array.slice(); const m = this.starMesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: race.stage.star, side: THREE.DoubleSide, fog: false, ...flush })); m.frustumCulled = false; sc.add(m);
+    // Fork paint: an edge line in each lane's colour from before the split, and chevrons down the speed lane.
+    if (tr.forks.length) {
+      const paint = { st: [[], []], go: [[], []] }, strip = (k, s0, s1, w, uf) => { const [Q, J] = paint[k], n = Math.max(2, Math.ceil((s1 - s0) / 3)), b0 = Q.length / 3; for (let i = 0; i <= n; i++) { const s = s0 + (s1 - s0) * i / n, u = uf(s, i / n); for (const d of [-w, 0, w]) { this.surf(tr, s, u + d, .025, pos); Q.push(pos.x, pos.y, pos.z); } if (i < n) for (const c of [0, 1]) { const a = b0 + i * 3 + c; J.push(a, a + 1, a + 3, a + 1, a + 4, a + 3); } } }, F = {};
+      for (const k of tr.forks) for (const sd of [-1, 1]) {
+        const c = sd === k.side ? 'st' : 'go';
+        for (const e of [0, 1]) strip(c, k.a + 4, k.b - 60, .45, s => { tr.scalar(s, F); return sd * (e ? F.half - .8 : F.med + .8); });
+        if (c === 'go') for (let s = k.a + 10; s < k.b - 80; s += 16) for (const d of [-1, 1]) strip(c, s, s + 6, .7, (q, t) => { tr.scalar(q, F); return tr.lane(F, sd) + d * 3.4 * (1 - t); });
+      }
+      for (const [k, c] of [['st', tr.stage.star], ['go', '#ffd21f']]) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(paint[k][0], 3)); g.setIndex(paint[k][1]); const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: c, side: THREE.DoubleSide, fog: false, transparent: true, opacity: .9, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 })); m.frustumCulled = false; sc.add(m); }
+    }
     // Boost pads and kicker ramps follow the curve of the floor.
     const strip = (list, len, wid, rise, off, lift) => {
       const P = [], U = [], I = [], NX = lift ? 6 : 14, NZ = lift ? 4 : 12;
