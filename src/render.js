@@ -7,7 +7,6 @@ import { buildCraft, buildDrone, flare, dotTexture } from './models.js';
 
 const V = () => new THREE.Vector3(), C = h => new THREE.Color(h);
 const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
-const STAR = '#9dff1f';
 
 const TRACK_VS = `
 attribute vec4 a; varying vec4 vA; varying vec3 vW; varying float vD;
@@ -205,9 +204,9 @@ export class View {
   basis(tr, s, u, h, pos, m) { const { b, c, d } = this.tmp; const f = tr.place(s, u, h, pos, b, c, d); d.crossVectors(b, c); m.makeBasis(c.clone().negate(), b, d); return f; }
 
   decals(sc, tr, race) {
-    // Stars: a dark socket set in the floor with a bright inlay.
-    const g = merge([[new THREE.CircleGeometry(1.5, 8), '#050607', 0], [new THREE.ShapeGeometry(starShape(1.42, .5)), '#2f7a00', .03], [new THREE.ShapeGeometry(starShape(1.2, .48)), STAR, .06]]);
-    const m = this.starMesh = new THREE.InstancedMesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }), race.stars.length); m.frustumCulled = false;
+    // Stars: one flat shape on the floor, in the colour that stands out most on this line.
+    const g = new THREE.ShapeGeometry(starShape(1.5, .46));
+    const m = this.starMesh = new THREE.InstancedMesh(g, new THREE.MeshBasicMaterial({ color: LINES[race.stage.line].star, side: THREE.DoubleSide, fog: false }), race.stars.length); m.frustumCulled = false;
     const M4 = new THREE.Matrix4(), pos = V(); race.stars.forEach((o, i) => { this.basis(tr, o.s, o.u, .36, pos, M4); M4.setPosition(pos); m.setMatrixAt(i, M4); o.i = i; }); sc.add(m);
     // Boost pads and kicker ramps follow the curve of the floor.
     const strip = (list, len, wid, rise, off, lift) => {
@@ -239,7 +238,7 @@ export class View {
   events(ev) {
     const { race } = this, tr = race.track, p = V(), n = V();
     for (const e of ev) {
-      if (e.t === 'star') { const m = this.starMesh, z = new THREE.Matrix4().makeScale(0, 0, 0); const i = race.stars.findIndex(o => o.s === e.s && o.u === e.u); m.setMatrixAt(i, z); m.instanceMatrix.needsUpdate = true; this.burst(e.s, e.u, 5, STAR, 7, .8); }
+      if (e.t === 'star') { const m = this.starMesh, z = new THREE.Matrix4().makeScale(0, 0, 0); const i = race.stars.findIndex(o => o.s === e.s && o.u === e.u); m.setMatrixAt(i, z); m.instanceMatrix.needsUpdate = true; this.burst(e.s, e.u, 5, LINES[race.stage.line].star, 7, .8); }
       if (e.t === 'boom') { this.burst(e.s, e.u, e.big === 2 ? 90 : e.big ? 22 : 16, e.big ? '#ffb03a' : '#ff6a2b', e.big === 2 ? 34 : 20, e.big === 2 ? 2.4 : 1.5); this.shake = Math.max(this.shake, e.big === 2 ? 1.4 : .35); const f = flare('#ffd9a0', e.big === 2 ? 34 : 13); tr.place(e.s, e.u, 1.4, f.position); f.userData.life = .3; this.scene.add(f); (this.flares ||= []).push(f); }
       if (e.t === 'hit') this.burst(e.s, e.u, 3, '#fff3c4', 12, .6);
       if (e.t === 'hurt') { this.shake = 1; this.burst(race.p.s + 3, race.p.u, 14, '#ff6a2b', 14, 1); }

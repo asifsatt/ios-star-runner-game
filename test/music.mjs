@@ -1,0 +1,15 @@
+// The right loop plays in menus and on each line; works packed, hosted and offline; falls back if a track is missing.
+import { chromium } from 'playwright'; import http from 'http'; import fs from 'fs'; import path from 'path';
+const site = process.argv[2], srv = http.createServer((q, r) => { const f = path.join(site, q.url.split('?')[0].replace(/\/$/, '/index.html')); if (!fs.existsSync(f)) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': f.endsWith('.js') ? 'text/javascript' : f.endsWith('.html') ? 'text/html' : 'application/octet-stream' }); r.end(fs.readFileSync(f)); }).listen(0); srv.unref();
+const url = `http://localhost:${srv.address().port}/`, b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
+const ok = (n, v) => { console.log(v ? 'ok  ' : 'FAIL', n); if (!v) process.exitCode = 1; }, errs = [];
+const open = async (u, o = {}) => { const c = await b.newContext({ viewport: { width: 640, height: 360 }, serviceWorkers: o.block ? 'block' : 'allow' }), p = await c.newPage(); p.on('pageerror', e => errs.push(e.message)); if (o.block) await p.route('**/music/**', r => r.abort()); await p.goto(u); await p.waitForTimeout(500); await p.click('#title .hot'); return p; };
+const now = p => p.evaluate(() => __bl.snd.cur?.name || (__bl.snd.failed ? 'fallback' : null)), wait = (p, n) => p.waitForFunction(n => (__bl.snd.cur?.name || (__bl.snd.failed ? 'fallback' : '')) === n, n, { timeout: 9000 }).then(() => true, () => false);
+const level = p => p.evaluate(async () => { const s = __bl.snd, a = s.c.createAnalyser(); s.mu.connect(a); const d = new Float32Array(2048); let top = 0; for (let i = 0; i < 30; i++) { await new Promise(r => setTimeout(r, 100)); a.getFloatTimeDomainData(d); top = Math.max(top, Math.sqrt(d.reduce((x, y) => x + y * y, 0) / d.length)); } console.log('level', top); return top; });
+await Promise.all([
+  (async () => { const p = await open('file://' + process.cwd() + '/dist/index.html'); ok('packed: menu track', await wait(p, 'menu')); ok('packed: audible', await level(p) > .01); for (const [i, n] of [[0, 'glacier'], [5, 'foundry'], [10, 'reef'], [15, 'crown']]) { await p.evaluate(i => __bl.start(i), i); ok('packed: ' + n, await wait(p, n)); } })(),
+  (async () => { const p = await open(url); ok('hosted: menu track', await wait(p, 'menu')); await p.evaluate(() => __bl.start(0)); ok('hosted: glacier', await wait(p, 'glacier')); ok('hosted: audible', await level(p) > .01);
+    await p.evaluate(() => navigator.serviceWorker.ready); await p.waitForTimeout(1500); await p.context().setOffline(true); await p.reload(); await p.waitForTimeout(600); await p.click('#title .hot'); await p.evaluate(() => __bl.start(15)); ok('offline: crown', await wait(p, 'crown')); })(),
+  (async () => { const p = await open(url + '?x', { block: true }); ok('missing file: falls back', await wait(p, 'fallback')); })(),
+]);
+ok('no script errors ' + errs.join(' | '), !errs.length); await b.close();

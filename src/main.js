@@ -6,7 +6,7 @@ import { Sound } from './audio.js';
 const $ = q => document.querySelector(q), $$ = q => [...document.querySelectorAll(q)];
 const native = window.webkit?.messageHandlers?.boostrider;      // present only inside the iOS app
 const haptic = k => { if (save.haptics) native?.postMessage({ type: 'haptic', kind: k }); };
-const starSVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#9dff1f" stroke="#10242a" stroke-width="1.6" stroke-linejoin="round" d="M12 2l3 6.600 7 .9-5.200 4.800 1.400 7.100L12 17.900 5.800 21.400l1.400-7.100L2 9.500l7-.9z"/></svg>';
+const starSVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path style="fill:var(--gem,#5fae00)" d="M12 2l3 6.600 7 .9-5.200 4.800 1.400 7.100L12 17.900 5.800 21.400l1.400-7.100L2 9.500l7-.9z"/></svg>';
 
 // Saved progress. The key is the game's first name: keep it, or players lose their saves.
 const SAVE_KEY = 'borelight';
@@ -58,7 +58,7 @@ $$('[data-go]').forEach(b => b.addEventListener('click', () => { ui(); show(b.da
 
 function start(i) {
   sel = i; demo = false; paused = false; overT = 0; race = new Race(STAGES[i], stats()); view.load(race, save.craft, save.up); snd.start(); snd.song(STAGES[i].line);
-  document.documentElement.style.setProperty('--line', LINES[STAGES[i].line].color);
+  document.documentElement.style.setProperty('--line', LINES[STAGES[i].line].color); $('#hud').style.setProperty('--gem', LINES[STAGES[i].line].star);
   Object.assign(inp, { steer: 0, fire: false, pulse: false }); touch.clear(); steerId = null; show('race'); say(STAGES[i].name, STAGES[i].tip, 2.6); hud(true);
 }
 $('#go').onclick = () => { ui(); start(sel); };
@@ -144,5 +144,5 @@ function frame(now) {
   snd.tick(demo ? .2 : 1);
 }
 addEventListener('resize', () => { view.resize(); });
-window.__bl = { get race() { return race; }, get view() { return view; }, get save() { return save; }, start, show, autopilot, inp };
+window.__bl = { snd, get race() { return race; }, get view() { return view; }, get save() { return save; }, start, show, autopilot, inp };
 show('title'); requestAnimationFrame(frame);

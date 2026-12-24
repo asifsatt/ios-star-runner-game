@@ -5,13 +5,13 @@
 // `tunnel` is the exact share of the stage that is tunnel; open lengths are scaled to hit it.
 
 export const LINES = [
-  { name: 'Glacier Line', color: '#19a7b8', ink: '#ffffff', boss: 'Rime Warden',
+  { name: 'Glacier Line', color: '#19a7b8', star: '#b8ff00', ink: '#ffffff', boss: 'Rime Warden',
     pal: { base: '#1b2b2e', panel: '#5d7f7d', light: '#8c5350', fog: '#1d3033', skyLo: '#4d7072', skyHi: '#0a1418', glow: '#8c5350', rock: '#4c6466' } },
-  { name: 'Foundry Line', color: '#e4572e', ink: '#ffffff', boss: 'Slag Warden',
+  { name: 'Foundry Line', color: '#e4572e', star: '#00f0ff', ink: '#ffffff', boss: 'Slag Warden',
     pal: { base: '#26091a', panel: '#a3200f', light: '#8a5a42', fog: '#2b0d16', skyLo: '#8a2a14', skyHi: '#14060f', glow: '#c4522a', rock: '#4a1f1c' } },
-  { name: 'Reef Line', color: '#c2417c', ink: '#ffffff', boss: 'Polyp Warden',
+  { name: 'Reef Line', color: '#c2417c', star: '#ff2fd0', ink: '#ffffff', boss: 'Polyp Warden',
     pal: { base: '#1d2a12', panel: '#567a3a', light: '#77785a', fog: '#1f2d16', skyLo: '#56733c', skyHi: '#0c140a', glow: '#a8a070', rock: '#42552e' } },
-  { name: 'Crown Line', color: '#5b4bb5', ink: '#ffffff', boss: 'Crown Warden',
+  { name: 'Crown Line', color: '#5b4bb5', star: '#2dff8a', ink: '#ffffff', boss: 'Crown Warden',
     pal: { base: '#07040d', panel: '#150a1e', light: '#c24fbf', fog: '#0a0612', skyLo: '#1c2a55', skyHi: '#030208', glow: '#4f9cff', rock: '#2a1c3c' } },
 ];
 
