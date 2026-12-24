@@ -73,6 +73,7 @@ export const GOALS = {
   rivals: { name: 'Rival race', what: 'Six ships. Finish in the top three.' },
   chase: { name: 'Chase', what: 'Shoot down the raider before it reaches the station.' },
   survive: { name: 'Survival', what: 'No clock. Reach the station before your shields are gone.' },
+  practice: { name: 'Practice', what: 'No clock and no way to lose.' },
   boss: { name: 'Boss fight', what: 'Reach the Warden, then fight on an endless track until one of you is wrecked.' },
 };
 export const TWISTS = {
@@ -94,6 +95,9 @@ export const STORY = [
   { title: 'Morning on Ysra', text: ['The last Warden falls and you fit the regulator with your own two hands. The heart slows. The lights come on, line by line, all the way back to First Light.', 'Crown sends one message to every station: thank you, Boost Rider.', 'The lines still need someone quick. A new daily course opens every morning.'] },
 ];
 
+// A half-minute lesson before the first race.
+export const PRACTICE = { ...STAGES[0], name: 'Practice run', goal: 'practice', practice: 1, seed: 900, tunnel: .5, shut: 0, tip: '', r: 'O7 T5 T5l2 O3 J1 O3 F4 T5 O3' };
+
 // A new course every day, the same for everyone: the date is the seed.
 export function daily(day) {
   const r = rng([...day].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0, 2166136261)); for (let i = 0; i < 5; i++) r();
@@ -113,10 +117,19 @@ export const CRAFT = [
   { id: 'corona', earn: 18, name: 'Corona', kind: 'Ring wing', cost: 1300, speed: 107, grip: 1.25, glide: .34, guns: 4, muzzle: 2.2, shield: 4, note: 'The capsule flies inside its own wing. Nothing is faster.' },
 ];
 
+// Guns, bought once and swapped freely. `rate` and `dmg` multiply the craft's own.
+export const WEAPONS = [
+  { id: 'laser', name: 'Twin lasers', cost: 0, rate: 1, dmg: 1, what: 'Steady fire at any range.' },
+  { id: 'scatter', name: 'Scatter', cost: 200, rate: .62, dmg: 2.1, what: 'Five short bolts in a fan. Get close.' },
+  { id: 'lance', name: 'Lance', cost: 350, rate: .24, dmg: 4.6, what: 'Hold Fire to charge one heavy beam that goes through everything.' },
+  { id: 'mine', name: 'Skip mines', cost: 500, rate: .34, dmg: 2.7, what: 'They skim down the road and blast whatever is nearby.' },
+];
+export const PAINTS = [['red', 'Signal red', '#c9141b'], ['cobalt', 'Cobalt', '#1f5fe0'], ['sun', 'Sunburst', '#f2a516'], ['leaf', 'Leaf', '#2fa84f'], ['violet', 'Violet', '#7d3fd6'], ['rose', 'Rose', '#e8558f'], ['ice', 'Ice white', '#dfe8ea'], ['night', 'Midnight', '#27313d']].map(([id, name, hex], i) => ({ id, name, hex, cost: i ? 120 : 0 }));
+
 export const UPGRADES = [
   { id: 'engine', name: 'Engine', what: 'Top speed' },
   { id: 'grip', name: 'Thrusters', what: 'Steering' },
-  { id: 'cannon', name: 'Twin lasers', what: 'Level 2 adds side beams, level 4 pierces' },
+  { id: 'cannon', name: 'Gun power', what: 'Works on every weapon. Level 2 adds side beams, level 4 pierces' },
   { id: 'seeker', name: 'Seeker darts', what: 'Home in while you hold Fire' },
   { id: 'pulse', name: 'Pulse coil', what: 'Faster charge, longer reach' },
   { id: 'hull', name: 'Hull', what: 'One more shield cell per level' },

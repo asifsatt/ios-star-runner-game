@@ -49,7 +49,7 @@ export function parse(stage) {
   const rand = rng(501 + stage.seed * 37), src = toks.splice(0), lv = () => BEND[Math.min(4, 1 + (stage.i / 6 | 0) + (rand() * 2 | 0))];
   src.forEach((t, i) => {
     const jump = src[i + 1]?.type === 'J' || src[i - 1]?.type === 'J', edge = i === 0 || i === src.length - 1;
-    if (t.kind) toks.push(t);
+    if (t.kind || stage.practice) toks.push(t);
     else if (t.type === 'T' && !t.bend && rand() < .8 || t.type === 'O' && !t.bend && !jump && !edge) {
       const d = rand() < .5 ? -1 : 1, parts = t.n >= 6 ? 3 : 2;
       for (let j = 0; j < parts; j++) toks.push({ ...t, n: t.n / parts, bend: (j % 2 ? -d : d) * lv() });
@@ -74,7 +74,7 @@ export function parse(stage) {
 }
 
 export class Track {
-  constructor(stage) {
+  constructor(stage, calm) {
     this.stage = stage;
     const toks = this.toks = parse(stage);
     toks.push({ type: 'O', kind: '', shape: '', n: 5, len: 600, bend: 0, climb: 0, tail: 1 });
@@ -120,6 +120,7 @@ export class Track {
     const ease = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
     for (const k of this.forks) for (let i = k.a / STEP; i <= k.b / STEP; i++) { const x = Math.min(i * STEP - k.a, k.b - i * STEP); this.half[i] = lerp(this.half[i], 20, ease(x / 70)); this.med[i] = 7 * ease((x - 44) / 60); this.rise[i] = 8 * ease((x - 60) / 70) * k.side; }
     // Curvature from the share of a full circle the section covers, so a bore stays closed while it changes size.
+    if (calm) for (const a of [loop, slide, turn]) a.fill(0);      // reduced motion: same course, but the road stays upright
     const cover = smooth(full, 6); this.kk = new Float32Array(n); for (let i = 0; i < n; i++) this.kk[i] = cover[i] * Math.PI / this.half[i];
     this.P = new Float32Array(n * 3); this.F = new Float32Array(n * 3); this.Rt = new Float32Array(n * 3); this.U = new Float32Array(n * 3);
     let x = 0, y = 0, z = 0, yaw = 0;
@@ -284,6 +285,11 @@ export class Track {
     }
     if (st.goal === 'chase') waves.push({ s: 200, u: 0, kind: 'C' });
     if (st.boss) waves.push({ s: A.a + 160, u: 0, kind: 'B' });
+    if (st.practice) {
+      const T = this.toks.filter(t => t.type === 'T'); waves.length = shutters.length = kicks.length = 0;
+      for (let i = 0; i < 3; i++) waves.push({ s: T[0].s + 210 + i * 14, u: 0, kind: 'd' }); for (let i = 0; i < 7; i++) waves.push({ s: T[2].s + 230 + (i % 3) * 12, u: (i - 3) * 4, kind: 'd' });
+      const J = this.toks.find(t => t.type === 'J'); this.tips = [[14, 'steer'], [T[0].s * .55, 'star'], [T[0].s + 20, 'fire'], [T[1].s + 10, 'wall'], [J.s - 210, 'jump'], [this.forks[0].a - 120, 'fork'], [T[2].s - 10, 'pulse']];
+    }
     const by = (a, b) => a.s - b.s;
     shutters.forEach(o => { this.scalar(o.s, f); if (!f.round) o.u = clamp(o.u, -f.half + 4, f.half - 4); else o.u = wrap(o.u, f.half); o.c = o.u; o.ph = o.s * .37; if (st.twist === 'walls' && !o.fork) o.sway = f.round ? 6 : Math.max(0, Math.min(6, f.half - 5)); });
     pads.forEach(o => { this.scalar(o.s, f); o.u = clamp(o.u, -f.half + 3, f.half - 3); });

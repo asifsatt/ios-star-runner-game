@@ -34,7 +34,10 @@ export class Sound {
     if (!this.c || !this.on.sfx) return; const n = this.c.currentTime;
     switch (e.t) {
       case 'star': this.combo = n - (this.last || 0) < .6 ? Math.min(12, (this.combo || 0) + 1) : 0; this.last = n; this.tone(660 * 2 ** ([0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24, 26, 28][this.combo] / 12), 660 * 2 ** ([0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24, 26, 28][this.combo] / 12), .16, 'triangle', .3); break;
-      case 'shot': this.tone(3600, 170, .17, 'sawtooth', .055); this.tone(2700, 130, .2, 'square', .035); this.tone(5200, 900, .05, 'sine', .06); break;
+      case 'shot': if (e.w === 'scatter') { this.hiss(.12, 5200, .28); this.tone(1500, 160, .13, 'sawtooth', .09); break; }
+        if (e.w === 'lance') { this.tone(1900, 70, .5, 'sawtooth', .16); this.tone(950, 40, .55, 'square', .09); break; }
+        if (e.w === 'mine') { this.tone(260, 520, .14, 'triangle', .28); break; }
+        this.tone(3600, 170, .17, 'sawtooth', .055); this.tone(2700, 130, .2, 'square', .035); this.tone(5200, 900, .05, 'sine', .06); break;
       case 'seek': this.tone(300, 1200, .2, 'triangle', .18); break;
       case 'hit': this.tone(340, 180, .06, 'square', .12); break;
       case 'boom': this.hiss(e.big === 2 ? 1.4 : .45, e.big === 2 ? 1800 : 2600, e.big === 2 ? .9 : .5); this.tone(150, 32, .35, 'sine', .5); break;
@@ -45,6 +48,8 @@ export class Sound {
       case 'pulse': this.tone(70, 900, .5, 'sawtooth', .2); this.hiss(.9, 6000, .4); break;
       case 'hurt': this.hiss(.3, 1400, .6); this.tone(200, 60, .3, 'square', .2); break;
       case 'wreck': case 'fall': this.tone(420, 40, .9, 'sawtooth', .2); break;
+      case 'blast': this.hiss(.4, 2200, .45); this.tone(130, 34, .3, 'sine', .45); break;
+      case 'flee': this.tone(180, 1500, .8, 'sawtooth', .16); this.hiss(.8, 5200, .3); break;
       case 'crack': this.hiss(.35, 900, .7); this.tone(90, 40, .3, 'square', .16); break;
       case 'thud': this.tone(110, 28, .3, 'sine', .6); this.hiss(.25, 900, .4); break;
       case 'charge': this.tone(120, 1400, 1.4, 'sawtooth', .09); break;
@@ -76,14 +81,14 @@ export class Sound {
     } catch { if (this.want === name) this.failed = true; }
   }
   song(line, stage = 0) {
-    this.n = stage;
+    this.n = stage; this.boss = null;
     const r = rng(9001 + line * 77), scale = [[0, 2, 3, 7, 10], [0, 1, 5, 7, 8], [0, 2, 4, 7, 9], [0, 3, 5, 6, 10]][line];
     const pick = () => scale[r() * 5 | 0];
     this.s = { bpm: [126, 132, 120, 138][line], root: [45, 43, 48, 41][line], prog: [0, 0, scale[2] === 3 ? 3 : -2, scale[3] - 12 + 5 * (line % 2)], bass: Array.from({ length: 16 }, (_, i) => i % 4 === 0 ? 0 : r() < .45 ? pick() : null), arp: Array.from({ length: 32 }, (_, i) => r() < .55 ? pick() + 12 * (1 + (r() * 2 | 0)) : null), kick: Array.from({ length: 16 }, (_, i) => i % 4 === 0 || (i > 9 && r() < .2)), line };
   }
   tick(energy = 1) {
     if (!this.c || !this.on.music || this.c.state !== 'running') return;
-    this.track(energy > .5 ? TRACKS[this.n / 3 | 0] : 'menu'); if (!this.failed) return; const c = this.c, s = this.s, d = 60 / s.bpm / 4; if (this.next < c.currentTime - .3) this.next = c.currentTime + .05;
+    this.track(energy > .5 ? this.boss || TRACKS[this.n / 3 | 0] : 'menu'); if (!this.failed) return; const c = this.c, s = this.s, d = 60 / s.bpm / 4; if (this.next < c.currentTime - .3) this.next = c.currentTime + .05;
     while (this.next < c.currentTime + .14) {
       const i = this.i++, t = this.next, b = i % 16, bar = i / 16 | 0, tr = s.prog[(bar >> 1) % 4], hz = n => 440 * 2 ** ((n - 69) / 12); this.next += d;
       if (s.bass[b] !== null) this.tone(hz(s.root - 12 + tr + s.bass[b]), hz(s.root - 12 + tr + s.bass[b]) * .995, d * 1.7, 'sawtooth', .22, t, this.mu);

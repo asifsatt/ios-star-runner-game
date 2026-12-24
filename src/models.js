@@ -36,8 +36,8 @@ function loft(secs) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals(); return g;
 }
 
-export function buildCraft(id, up = {}) {
-  const g = new THREE.Group(), body = std('#c9141b', { side: THREE.DoubleSide }), trim = std('#8d9298'), dark = std('#17191c', { roughness: .6 }), glass = std('#08090b', { roughness: .35 });
+export function buildCraft(id, up = {}, color = '#c9141b') {
+  const g = new THREE.Group(), body = std(color, { side: THREE.DoubleSide }), trim = std('#8d9298'), dark = std('#17191c', { roughness: .6 }), glass = std('#08090b', { roughness: .35 });
   const eng = [], jets = [], light = () => std('#9fb6bb', { side: THREE.DoubleSide });
   const box = (x, y, z) => new THREE.BoxGeometry(x, y, z);
   // The capsule, shared by every craft: a flat, square-shouldered wedge with a forked nose.
@@ -130,6 +130,8 @@ export function buildDrone(kind, type = 0) {
     if (type === 2) for (let i = 0; i < 7; i++) { const t = M(new THREE.ConeGeometry(.5, 3.4, 5), trim, Math.cos(i * .898) * 1.9, Math.sin(i * .898) * 1.9, 1.2); t.rotation.z = i * .898 - 1.571; t.rotation.x = .5; g.add(t); }
     if (type === 3) { for (let i = -2; i <= 2; i++) g.add(M(new THREE.ConeGeometry(.55, 2.6 - Math.abs(i) * .4, 4), trim, i * 1.05, 3.4 - Math.abs(i) * .25, 0)); g.add(M(new THREE.BoxGeometry(5.6, .8, 1.2), trim, 0, 2.1, 0), M(new THREE.BoxGeometry(1, 3, 1), shell, -3.4, -.4, -.4), M(new THREE.BoxGeometry(1, 3, 1), shell, 3.4, -.4, -.4)); }
     const weak = M(new THREE.IcosahedronGeometry(type === 1 ? .85 : 1.15), glow('#8dff3a'), 0, 0, -1.75); g.add(M(new THREE.CylinderGeometry(1.5, 1.7, .5, 8).rotateX(Math.PI / 2), shell, 0, 0, -.9), weak); g.userData.weak = weak;
+    // White brackets close round the core while it can be hurt, so the cue is a shape as well as a colour.
+    const mark = new THREE.Group(), wh = glow('#ffffff'); for (let i = 0; i < 4; i++) { const c = new THREE.Group(); c.add(M(new THREE.BoxGeometry(.9, .2, .2), wh, 1.35, 1.7, 0), M(new THREE.BoxGeometry(.2, .9, .2), wh, 1.7, 1.35, 0)); c.rotation.z = i * Math.PI / 2; mark.add(c); } mark.position.z = -2.1; g.add(mark); g.userData.mark = mark;
   }
   const f = flare('#ff2f55', kind === 'B' ? 6 : 2.4); f.position.z = kind === 'B' ? -1.8 : -1; g.add(f);
   g.userData.mats = [shell, light]; return g;

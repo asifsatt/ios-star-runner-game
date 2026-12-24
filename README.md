@@ -8,6 +8,8 @@ Flat-shaded polygon look. You start in a bare capsule: upgrades bolt visible par
 
 ![Colour schemes](docs/schemes.png)
 
+![The four boss fights](docs/bosses.png)
+
 ![Every ship: yours, rivals, drones and bosses](docs/ships.png)
 
 ## Run it on an iPhone (needs a Mac with Xcode 15 or later)
@@ -32,6 +34,7 @@ Run `npm install && node build.mjs` first: the browser tests use the built page.
 - `node test/sim.mjs`: autopilot plays all 20 stages, reports tunnel share, fails if any cannot be finished.
 - `node test/sim.mjs 0 20 1 30` also plays 30 daily courses. Each row shows a normal player, a player with no upgrades and a slow driver.
 - `node test/shop.mjs`: every upgrade level does something and can be earned in one playthrough.
+- `node test/arms.mjs`: every weapon on every course, chase length, the practice run and reduced motion.
 - `node test/arena.mjs`: the boss arena repeats with no seam.
 - `node test/path.mjs`: the star line never turns sharply.
 - `node test/features.mjs <dir>`: pictures of every track piece, twist and boss.
@@ -48,4 +51,6 @@ All CC0 (public domain) from OpenGameArt, cut into loops by `music/prepare.py`:
 - Stages 10 to 12: [Midnight Drive](https://opengameart.org/content/midnight-drive) by congusbongus
 - Stages 13 to 15: [Cool Highway (Remake)](https://opengameart.org/content/cool-highway-remake) by MintoDog
 - Stages 16 to 18: [Slampe](https://opengameart.org/content/slampe-synthwave-house) by Fupi
+- Boss fights 5, 10 and 15: [Trance Boss Battle](https://opengameart.org/content/trance-boss-battle) by MintoDog
+- Boss fight 20: [Space Boss Battle](https://opengameart.org/content/space-boss-battle) by MintoDog
 - Stages 19 and 20: [Pure Raceway](https://opengameart.org/content/pure-raceway) by MintoDog

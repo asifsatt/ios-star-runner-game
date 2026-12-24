@@ -1,4 +1,4 @@
-# Turns the downloaded CC0 tracks into seamless loops: python3 prepare.py <folder with name.ogg> <out folder>
+# Turns the downloaded CC0 tracks into seamless loops: python3 prepare.py <folder with name.ogg> <out folder> [names]
 # Each file holds .3 s of lead-in, the loop, then .3 s of run-on, so MP3 padding never lands on the seam.
 import sys, json, subprocess as sp, numpy as np
 src, out = sys.argv[1:3]; SR = 44100; P = int(.3 * SR); meta = {}
@@ -14,7 +14,7 @@ def find(x, bar=0):                     # the best place where the track repeats
     L0 = lag * H; z = m[s + L0 - 4096:s + L0 + n + 4096]
     c = np.fft.irfft(np.fft.rfft(z, 1 << 18) * np.conj(np.fft.rfft(r, 1 << 18)))[:8193]; L = L0 - 4096 + int(c.argmax())
     q = m[s + L:s + L + n]; return s, L, sc, float((q * r).sum() / np.sqrt((q * q).sum() * (r * r).sum()))
-for n in ['menu', 'glacier', 'foundry', 'synthwave', 'reef', 'crown', 'slampe', 'raceway']:
+for n in sys.argv[3:] or ['menu', 'glacier', 'foundry', 'synthwave', 'reef', 'crown', 'slampe', 'raceway', 'boss', 'crownboss']:
     x = load(n)
     if n in ('glacier', 'reef', 'synthwave', 'slampe'):
         s, L, a, b = find(x, 2. if n == 'glacier' else 0); X = int(.06 * SR); y = x[s:s + L].copy(); f = np.linspace(0, 1, X)[:, None]; y[:X] = x[s + L:s + L + X] * (1 - f) + y[:X] * f; print(n, 'loop from', round(s / SR, 2), 'match', round(a, 3), round(b, 3))

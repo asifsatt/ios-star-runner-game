@@ -88,7 +88,7 @@ export class View {
   }
   fov(base) { const a = this.cam.aspect; return a >= 1.2 ? base : Math.min(98, 2 * Math.atan(Math.tan(base * Math.PI / 360) * Math.min(1.75, 1.2 / a)) * 180 / Math.PI); }
 
-  showHangar(id, up) { const key = id + JSON.stringify(up); if (this.hid === key) return; if (this.hm) this.hangar.remove(this.hm); this.hm = buildCraft(id, up); this.hid = key; this.hangar.add(this.hm); }
+  showHangar(id, up, color) { const key = id + color + JSON.stringify(up); if (this.hid === key) return; if (this.hm) this.hangar.remove(this.hm); this.hm = buildCraft(id, up, color); this.hid = key; this.hangar.add(this.hm); }
   drawHangar(dt, side) {
     this.t += dt; const c = this.cam, m = this.hm; if (!m) return;
     m.rotation.y = this.t * .5; m.position.y = Math.sin(this.t * 1.6) * .1; this.flame(m, .8);
@@ -99,7 +99,7 @@ export class View {
   }
   flame(m, k) { for (const j of m.userData.jets) { j.scale.set(1, k * (.8 + Math.random() * .35), 1); j.position.z = j.userData.z ?? (j.userData.z = j.position.z); } for (const f of m.userData.eng) f.material.opacity = Math.min(1, .5 + k * .35); }
 
-  load(race, craft, up, ghost) {
+  load(race, craft, up, ghost, color) {
     this.free(); this.race = race; const st = race.stage, tr = race.track, p = st.pal;
     const sc = this.scene = new THREE.Scene(); sc.fog = new THREE.FogExp2(race.twist === 'dark' ? '#020306' : p.fog, race.twist === 'dark' ? .02 : .0027); const dark = race.twist === 'dark', dim = h => C(h).multiplyScalar(dark ? .12 : 1); this.style = st.line;
     sc.add(new THREE.HemisphereLight('#ffffff', '#5a5f66', 2.2)); const dl = new THREE.DirectionalLight('#fff', 1.8); dl.position.set(.4, 1, .5); sc.add(dl);
@@ -109,7 +109,7 @@ export class View {
     this.sky.renderOrder = -1; sc.add(this.sky);
     this.scenery(sc, tr, st, p); this.decals(sc, tr, race); this.hazards(sc, tr, race, p);
 
-    this.craft = buildCraft(craft, up); sc.add(this.craft);
+    this.craft = buildCraft(craft, up, color); sc.add(this.craft);
     this.shadow = new THREE.Mesh(new THREE.CircleGeometry(1, 8), new THREE.MeshBasicMaterial({ map: dotTexture(), color: '#000', transparent: true, opacity: .55, depthWrite: false })); sc.add(this.shadow);
     this.pulse = new THREE.Mesh(new THREE.TorusGeometry(1, .06, 4, SIDES), new THREE.MeshBasicMaterial({ color: '#fff', transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); this.pulse.visible = false; this.pulseT = 9; sc.add(this.pulse);
     this.pool = {}; this.live = new Map();
@@ -124,6 +124,7 @@ export class View {
     this.halo = inst(new THREE.OctahedronGeometry(1.2), add('#ff2f55', .4), 40);
     this.bits = inst(new THREE.TetrahedronGeometry(.34), new THREE.MeshBasicMaterial({ color: '#fff' }), 260); this.bits.setColorAt(0, C('#fff')); this.parts = [];
     this.mines = inst(new THREE.CylinderGeometry(1.7, 2.2, .5, 6), new THREE.MeshBasicMaterial({ color: '#ff5a1f', fog: false }), 30);
+    this.skips = inst(new THREE.CylinderGeometry(1, 1.3, .5, 8), new THREE.MeshBasicMaterial({ color: '#5dffb0', fog: false }), 12);
     this.marks = inst(new THREE.RingGeometry(1.9, 2.7, 8).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ff2f55', fog: false, side: THREE.DoubleSide }), 12);
     this.ray = inst(beam(.5), new THREE.MeshBasicMaterial({ color: '#ff4fd8', transparent: true, opacity: .85, fog: false, depthWrite: false }), 16);
     this.pack = race.rivals.map((r, i) => { const m = paint(buildCraft(['finch', 'kestrel', 'manta', 'kestrel', 'finch'][i]), ['#2f7bff', '#ffb52e', '#35c46a', '#b04cff', '#e8ecef'][i]); sc.add(m); return m; });
@@ -307,6 +308,8 @@ export class View {
       if (e.t === 'hit') this.burst(e.s, e.u, 3, '#fff3c4', 12, .6);
       if (e.t === 'hurt') { this.shake = 1; this.burst(race.p.s + 3, race.p.u, 14, '#ff6a2b', 14, 1); }
       if (e.t === 'wreck') this.burst(race.p.s + 3, race.p.u, 50, '#ff6a2b', 24, 1.8);
+      if (e.t === 'blast') { this.burst(e.s, e.u, 16, '#5dffb0', 20, 1.2); const f = flare('#5dffb0', 10); tr.place(e.s, e.u, 1.2, f.position); f.userData.life = .3; this.scene.add(f); (this.flares ||= []).push(f); }
+      if (e.t === 'flee') this.burst(e.s, e.u, 40, '#c9ced4', 22, 1.8);
       if (e.t === 'thud') { this.burst(e.s, e.u, 14, '#b9a58c', 16, 1.3); this.shake = Math.max(this.shake, .4); }
       if (e.t === 'crack') this.shake = Math.max(this.shake, .5);
       if (e.t === 'land') this.shake = Math.max(this.shake, .3);
@@ -322,12 +325,12 @@ export class View {
   lasers(race, tr, p) {
     const { m, q } = this.tmp, A = this.la ||= V(), B = this.lb ||= V(), D = this.ld ||= V(), Z = this.lz ||= V().set(0, 0, 1), W = this.lw ||= V(); let n = 0, k = 0;
     for (const b of race.shots) {
-      if (b.tgt !== undefined || n >= 40) continue;
+      if (b.tgt !== undefined || b.mine || n >= 40) continue;
       const len = Math.min(26, b.s - p.s - 1.6); if (len < .5) continue;
       const gap = d => b.off * Math.max(0, 1 - d / CONVERGE), u2 = b.off ? b.u - gap(b.d) + gap(b.d - len) : b.u - (b.uv || 0) * len / 230;
       this.basis(tr, b.s, b.u, b.h, A, m); this.basis(tr, b.s - len, u2, b.h, B, m);
       D.subVectors(A, B); const L = D.length(), met = b.off && b.d >= CONVERGE; q.setFromUnitVectors(Z, D.normalize()); B.add(A).multiplyScalar(.5);
-      const w = met ? 1.5 : b.uv ? .7 : 1; m.compose(B, q, W.set(w, w, L)); this.shots.setMatrixAt(n, m); this.glow.setMatrixAt(n++, m);
+      const w = b.w ? b.w : met ? 1.5 : b.uv ? .7 : 1; m.compose(B, q, W.set(w, w, L)); this.shots.setMatrixAt(n, m); this.glow.setMatrixAt(n++, m);
       if (b.off > 0 && b.d > CONVERGE - 8 && b.d < CONVERGE + 26 && k < 20) { m.compose(A, q, W.setScalar(1.3 - Math.abs(b.d - CONVERGE) / 40)); this.spark.setMatrixAt(k++, m); }
     }
     for (const [im, c] of [[this.shots, n], [this.glow, n], [this.spark, k]]) { im.count = c; im.instanceMatrix.needsUpdate = true; }
@@ -353,7 +356,7 @@ export class View {
       let d = this.live.get(e); if (!d) { d = (this.pool[e.kind] ||= []).pop() || (e.kind === 'C' ? raider() : buildDrone(e.kind, e.type)); d.scale.setScalar({ B: 1.9, s: 2.1, C: 1.5, m: 1.15, p: 1.5 }[e.kind] || 1.9); this.live.set(e, d); this.scene.add(d); d.visible = true; } seen.add(e);
       this.basis(tr, e.s, e.u, e.h + Math.sin(e.t * 3) * .2, a, m); d.position.copy(a); d.quaternion.setFromRotationMatrix(m);
       if (d.userData.jets) this.flame(d, 1.5);
-      if (e.kind === 'B') { const w = d.userData.weak, on = e.type === 2 ? e.open > 0 : e.open > 0; w.position.x = e.type === 1 ? -e.side * 1.63 : 0; w.scale.setScalar(on ? 1 + .18 * Math.sin(this.t * 14) : .5); w.material.color.set(on ? '#8dff3a' : '#5a6068'); }
+      if (e.kind === 'B') { const w = d.userData.weak, on = e.type === 2 ? e.open > 0 : e.open > 0; w.position.x = e.type === 1 ? -e.side * 1.63 : 0; w.scale.setScalar(on ? 1 + .18 * Math.sin(this.t * 14) : .5); w.material.color.set(on ? '#8dff3a' : '#5a6068'); const k = d.userData.mark; k.visible = on; k.position.x = w.position.x; k.scale.setScalar((e.type === 1 ? .7 : .9) + .12 * Math.sin(this.t * 9)); }
       const sp = d.userData.spin; if (sp) sp.rotation[d.userData.axis || 'z'] += dt * 3; for (const mt of d.userData.mats) mt.emissive.set(e.flash > 0 ? '#ffffff' : '#000000');
     }
     for (const [e, d] of this.live) if (!seen.has(e)) { this.scene.remove(d); this.pool[e.kind].push(d); this.live.delete(e); }
@@ -367,11 +370,11 @@ export class View {
     if (this.ghost) { const L = this.trail, x = race.clock / .2, i = x | 0, A = L[i], B = L[i + 1]; this.ghost.visible = !!B && race.state === 'race' && A[0] > p.s - 12 && A[0] < p.s + 400 && Math.abs(A[0] - p.s) > 3; if (this.ghost.visible) { const t = x - i, h = tr.scalar(A[0], {}).half; this.basis(tr, A[0] + (B[0] - A[0]) * t, A[1] + wrap(B[1] - A[1], h) * t, A[2] + (B[2] - A[2]) * t + .95, a, m); this.ghost.position.copy(a); this.ghost.quaternion.setFromRotationMatrix(m); } }
     for (const q of this.slabs) { const { h, mid, late, tilt } = q.userData, z = race.clock - (race.drop[h.a] ?? 1e9), y = z - .35 - late; q.visible = q.userData.s > p.s - 60 && q.userData.s < p.s + 700 && y < 3; if (!q.visible) continue; q.position.copy(mid); q.rotation.set(0, 0, 0); if (y > 0) { q.position.y -= 24 * y * y; q.rotation.set(y * tilt, 0, y * tilt * .7); } else if (z > 0) q.position.y += (Math.random() - .5) * .3; }
     { const b = race.beam, e = race.boss; let n = 0; if (b && e && !e.dead) { const A = this.la ||= V(), B = this.lb ||= V(), D = this.ld ||= V(), W = this.lw ||= V(), Z = this.lz ||= V().set(0, 0, 1), w = b.on ? 1.7 + .4 * Math.sin(this.t * 40) : .2; for (; n < 14; n++) { const s = e.s - n * 5; this.basis(tr, s, b.u, 1.1, A, m); this.basis(tr, s - 5, b.u, 1.1, B, m); D.subVectors(A, B); const l = D.length(); q.setFromUnitVectors(Z, D.normalize()); m.compose(A.add(B).multiplyScalar(.5), q, W.set(w, w, l)); this.ray.setMatrixAt(n, m); } } this.ray.count = n; this.ray.instanceMatrix.needsUpdate = true; }
-    this.lasers(race, tr, p); put(this.darts, race.shots.filter(b => b.tgt !== undefined)); put(this.bolts, race.bolts, .85 + .2 * Math.sin(this.t * 30)); put(this.halo, race.bolts, 1.1);
+    this.lasers(race, tr, p); put(this.darts, race.shots.filter(b => b.tgt !== undefined)); put(this.skips, race.shots.filter(b => b.mine)); put(this.bolts, race.bolts, .85 + .2 * Math.sin(this.t * 30)); put(this.halo, race.bolts, 1.1);
     // Speed streaks
     const fast = clamp((p.v - 50) / 90, 0, 1); let n = 0;
     for (const l of this.lines) { l.u += (race.gust || 0) * dt * 1.6; if (l.s < p.s - 10 || l.s > p.s + 200) { l.s = p.s + 90 + Math.random() * 90; l.u = p.u + (Math.random() - .5) * 26; l.h = 1.5 + Math.random() * 5; l.z = 3 + Math.random() * 7; } this.basis(tr, l.s, l.u, l.h, a, m); m.setPosition(a); m.scale(tmp.e.set(1, 1, l.z * (.3 + fast * (p.boost > 0 ? 2.2 : 1)))); this.streak.setMatrixAt(n++, m); }
-    this.streak.count = fast > .1 ? n : 0; const blow = Math.abs(race.gust || 0) / 60; this.streak.material.opacity = .12 + fast * .35 + blow; this.streak.instanceMatrix.needsUpdate = true;
+    this.streak.count = fast > .1 && !race.calm ? n : 0; const blow = Math.abs(race.gust || 0) / 60; this.streak.material.opacity = .12 + fast * .35 + blow; this.streak.instanceMatrix.needsUpdate = true;
     // Debris
     n = 0; for (const b of this.parts) { b.l -= dt; b.p.addScaledVector(b.v, dt); b.a += dt * 9; if (b.l > 0) { m.compose(b.p, q.setFromAxisAngle(tmp.b.set(.6, .5, .62), b.a), tmp.c.setScalar(b.z * Math.min(1, b.l * 2.5))); this.bits.setMatrixAt(n, m); this.bits.setColorAt(n++, b.c); } }
     this.parts = this.parts.filter(b => b.l > 0); this.bits.count = n; this.bits.instanceMatrix.needsUpdate = true; this.bits.instanceColor.needsUpdate = true;
@@ -385,9 +388,9 @@ export class View {
     const cam = this.cam, up = tmp.b, pos = tmp.c, look = tmp.d, tall = cam.aspect < 1;
     const back = (tall ? 9.8 : 8) + (p.boost > 0 ? 1.4 : 0); this.back = (this.back ?? back) + (back - (this.back ?? back)) * Math.min(1, dt * 4);
     tr.place(Math.max(0, p.s - this.back), this.camU, 3.2 + this.camH, pos, up); tr.place(p.s + 22, this.camU * .8, 1.5 + this.camH * .7, look);
-    this.shake *= Math.exp(-5 * dt); const k = this.shake * .5; pos.x += (Math.random() - .5) * k; pos.y += (Math.random() - .5) * k; pos.z += (Math.random() - .5) * k;
+    if (race.calm) this.shake = 0; this.shake *= Math.exp(-5 * dt); const k = this.shake * .5; pos.x += (Math.random() - .5) * k; pos.y += (Math.random() - .5) * k; pos.z += (Math.random() - .5) * k;
     cam.position.copy(pos); cam.up.copy(up); cam.lookAt(look);
-    const want = this.fov(70 + fast * 14 + (p.boost > 0 ? 14 : 0)); this.fv = (this.fv ?? want) + (want - (this.fv ?? want)) * Math.min(1, dt * 5); cam.fov = this.fv; cam.updateProjectionMatrix();
+    const want = this.fov(race.calm ? 76 : 70 + fast * 14 + (p.boost > 0 ? 14 : 0)); this.fv = (this.fv ?? want) + (want - (this.fv ?? want)) * Math.min(1, dt * 5); cam.fov = this.fv; cam.updateProjectionMatrix();
     this.sky.position.copy(pos); this.r.render(this.scene, cam);
   }
   // Drop resolution if a phone cannot hold the frame rate.

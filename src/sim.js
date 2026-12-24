@@ -9,7 +9,7 @@ export const DRONES = {
   s: { name: 'Hauler', hp: 3, speed: .3, size: 2.5, stars: 2 },
   m: { name: 'Boulder', hp: 2, speed: 0, size: 2.3, stars: 1 },
   p: { name: 'Pod', hp: 5, speed: 0, size: 1.7, stars: 1 },
-  C: { name: 'Raider', hp: 40, speed: .9, size: 2.6, stars: 120 },
+  C: { name: 'Raider', hp: 36, speed: .9, size: 2.6, stars: 120 },
   B: { name: 'Warden', hp: 34, speed: 1, size: 3.6, stars: 40 },
 };
 export const refSpeed = i => 84 + i * 1.8;
@@ -28,7 +28,7 @@ const aim = b => b.off ? b.u - b.off * Math.max(0, 1 - b.d / CONVERGE) : b.u;
 
 export class Race {
   constructor(stage, stats) {
-    this.stage = stage; this.st = stats; this.track = new Track(stage);
+    this.stage = stage; this.st = stats; this.track = new Track(stage, stats.calm); this.calm = !!stats.calm; this.tip = 0;
     // `help` is 0 to 3: more time and shields after failed tries. `lane` is only used by the autopilot.
     const help = this.help = stats.help || 0, goal = this.goal = stage.goal || 'race', tw = this.twist = stage.twist || '';
     if (tw === 'surge') stats = this.st = { ...stats, speed: stats.speed * 1.12 };
@@ -102,6 +102,7 @@ export class Race {
     }
 
     const s0 = p.s; p.s += p.v * dt;
+    while (track.tips && track.tips[this.tip]?.[0] < p.s) { const id = track.tips[this.tip++][1]; if (id === 'pulse') p.pulse = 1; this.emit('tip', { id }); }
     for (const h of track.holes) if (this.drop[h.a] === undefined && p.s > h.a - 130 && p.s < h.b) { this.drop[h.a] = this.clock; this.emit('crack'); }
     for (const k of track.forks) if (s0 <= k.a - 90 && p.s > k.a - 90) this.emit('fork', { side: k.side });
     const g = track.scalar(p.s, this.g);
@@ -148,7 +149,17 @@ export class Race {
     for (const o of track.rotors) if (o.s > s0 && o.s <= p.s && this.blocked(o, p.u)) this.hurt();
 
     // Weapons
-    if (inp.fire && p.cd <= 0) {
+    const W = st.weapon || 'laser', mid = { s: p.s + 3, u: p.u, h: p.h + .8, d: 0, pierce: st.pierce };
+    p.heat = W === 'lance' ? inp.fire ? Math.min(1, (p.heat || 0) + dt * st.rate) : Math.max(0, (p.heat || 0) - dt * .6) : 0;
+    if (inp.fire && W !== 'laser' && (W === 'lance' ? p.heat >= 1 : p.cd <= 0)) {
+      p.cd = 1 / st.rate; p.heat = 0;
+      if (W === 'scatter') for (let i = -2; i <= 2; i++) this.shots.push({ ...mid, u: p.u + i * .5, uv: i * 11, life: .3, dmg: st.dmg / 5, w: .8 });
+      if (W === 'lance') this.shots.push({ ...mid, life: .7, dmg: st.dmg, pierce: true, w: 2.6 });
+      if (W === 'mine') this.shots.push({ ...mid, h: .6, life: 1, dmg: st.dmg, mine: true, pierce: false, splash: st.pierce ? 9 : 7 });
+      if (st.fan && W !== 'scatter') for (const d of [-1, 1]) this.shots.push({ s: p.s + 3, u: p.u + d, uv: d * 16, h: p.h + .8, life: .45, dmg: st.dmg * .2 });
+      this.emit('shot', { w: W });
+    }
+    if (inp.fire && W === 'laser' && p.cd <= 0) {
       p.cd = 1 / st.rate;
       // Twin lasers: one from each gun, meeting CONVERGE units ahead. `off` is the gun's side of the aim line.
       for (const d of [-1, 1]) this.shots.push({ s: p.s + 3, u: p.u + d * st.muzzle, off: d * st.muzzle, d: 0, h: p.h + .8, life: .55, dmg: st.dmg / 2, pierce: st.pierce });
@@ -194,7 +205,9 @@ export class Race {
     if (p.shield <= 0) { p.dead = 1.6; this.emit('wreck'); if (this.goal === 'survive' || this.boss) this.fail('wreck'); }
   }
   damage(e, d, u) {
-    if (e.dead) return; if (e.kind === 'B') { const m = u === undefined ? 1 : guard(e, u, this); d *= m; e.weak = m > 1; } e.hp -= d; e.flash = .1;
+    if (e.dead || e.flee > 0) return; if (e.kind === 'B') { const m = u === undefined ? 1 : guard(e, u, this); d *= m; e.weak = m > 1; } e.hp -= d; e.flash = .1;
+    // The raider breaks away twice before it can be brought down.
+    if (e.kind === 'C' && e.lives && e.hp <= e.max * e.lives / 3) { e.hp = e.max * e.lives / 3; e.lives--; e.flee = 4; this.mines.length = 0; this.emit('flee', { s: e.s, u: e.u }); return; }
     if (e.hp <= 0) {
       e.dead = true; const k = DRONES[e.kind]; this.kills++; this.bonus += k.stars; this.p.pulse = Math.min(1, this.p.pulse + .07 * this.st.charge);
       this.emit('boom', { s: e.s, u: e.u, big: 'BC'.includes(e.kind) ? 2 : 1, stars: k.stars });
@@ -207,9 +220,9 @@ export class Race {
     const { p, track, st } = this, f = this.g, w = track.waves;
     while (this.wi < w.length && w[this.wi].s < p.s + 340) {
       const q = w[this.wi++], k = DRONES[q.kind];
-      const hp = (q.kind === 'B' ? WARDEN[this.stage.line] : q.kind === 'C' ? k.hp + this.stage.i * 15 : k.hp) * ('BC'.includes(q.kind) ? 1 - this.help * .12 : 1);
+      const hp = (q.kind === 'B' ? WARDEN[this.stage.line] : q.kind === 'C' ? k.hp + this.stage.i * 12 : k.hp) * ('BC'.includes(q.kind) ? 1 - this.help * .12 : 1);
       const e = { ...q, u0: q.u, hp, max: hp, t: 0, cd: 1.2, flash: 0, h: 1.3 };
-      if (q.kind === 'C') { this.raider = e; e.cd = 3; }
+      if (q.kind === 'C') { this.raider = e; e.cd = 3; e.lives = 2; }
       if (q.kind === 'B') { this.boss = e; e.type = this.stage.line; e.side = 1; e.open = 0; e.h = 3; p.shield = st.shield; this.emit('warn'); }
       this.enemies.push(e);
     }
@@ -228,7 +241,7 @@ export class Race {
       let v = k.speed * st.speed;
       if (e.kind === 'C') {
         // The raider runs a little slower than you until you are on its tail, then matches you and drops mines.
-        if (ds < 55) v = p.v + (46 - ds) * 1.5; const want = track.line(e.s) + Math.sin(e.t * .9) * 4.5; e.u += clamp(this.du(want, e.u, f), -1, 1) * 9 * dt;
+        e.flee = Math.max(0, (e.flee || 0) - dt); if (e.flee) v = p.v + 70; else if (ds < 55) v = p.v + (46 - ds) * 1.5; else v = Math.min(k.speed * st.speed, p.v - 18); const want = track.line(e.s) + Math.sin(e.t * .9) * 4.5; e.u += clamp(this.du(want, e.u, f), -1, 1) * 9 * dt;
         e.cd -= dt; if (ds < 70 && e.cd <= 0 && f.solid) { e.cd = 2.2 - this.stage.i * .05; this.mines.push({ s: e.s - 2, u: e.u, t: 0 }); this.emit('bolt'); }
         e.h = f.solid ? 1.3 + f.lift : 5; if (e.s > track.length) { this.fail('away'); return; }
       }
@@ -245,7 +258,7 @@ export class Race {
       if (e.kind !== 'C' && (e.s < p.s - 25 || e.s > p.s + 520)) e.gone = true;
     }
     for (const b of this.shots) {
-      const s0 = b.s; b.s += (p.v + (b.tgt ? 120 : 230)) * dt; b.life -= dt; track.scalar(b.s, f);
+      const s0 = b.s; b.s += (p.v + (b.tgt ? 120 : b.mine ? 150 : 230)) * dt; b.life -= dt; track.scalar(b.s, f);
       let best = null, bd = 6.5;
       for (const e of this.enemies) if (!e.dead && e.s > s0 - 2) { const d = Math.abs(this.du(e.u, aim(b), f)); if (d < bd && e.s < b.s + 90) { bd = d; best = e; } }
       if (b.tgt) { if (b.tgt.dead || b.tgt.gone) b.tgt = null; else best = b.tgt; }
@@ -255,7 +268,7 @@ export class Race {
       if (b.off) { const gap = q => b.off * Math.max(0, 1 - q / CONVERGE), was = gap(b.d); b.d += 230 * dt; b.u += gap(b.d) - was; }
       if (f.round) b.u = wrap(b.u, f.half);
       for (const r of this.rivals) if (b.life > 0 && r.s > s0 - 2 && r.s < b.s + 2 && Math.abs(this.du(r.u, b.u, f)) < 2.4) { r.stun = Math.min(1.6, r.stun + b.dmg * .5); r.flash = .1; b.life = 0; this.emit('hit', { s: r.s, u: r.u }); }
-      if (b.life > 0) for (const e of this.enemies) if (!e.dead && e !== b.last && e.s > s0 - 2 && e.s < b.s + 2 && Math.abs(this.du(e.u, b.u, f)) < DRONES[e.kind].size + .5) { this.damage(e, b.dmg, b.u); b.last = e; if (!b.pierce) { b.life = 0; break; } }
+      if (b.life > 0) for (const e of this.enemies) if (!e.dead && e !== b.last && e.s > s0 - 2 && e.s < b.s + 2 && Math.abs(this.du(e.u, b.u, f)) < DRONES[e.kind].size + .5) { this.damage(e, b.dmg, b.u); b.last = e; if (b.splash) { this.emit('blast', { s: b.s, u: b.u }); for (const o of this.enemies) if (o !== e && !o.dead && Math.abs(o.s - b.s) < b.splash * 1.5 && Math.abs(this.du(o.u, b.u, f)) < b.splash) this.damage(o, b.dmg * .7, o.u); } if (!b.pierce) { b.life = 0; break; } }
       if (b.life > 0) for (const o of this.shutters) if (o.hp > 0 && o.s > s0 && o.s <= b.s && Math.abs(this.du(o.u, b.u, f)) < 4) {
         o.hp -= b.dmg; b.life = 0; o.flash = this.clock;
         if (o.hp <= 0) { this.emit('boom', { s: o.s, u: o.u, big: 0 }); } else this.emit('hit', { s: o.s, u: o.u }); break;
@@ -322,7 +335,7 @@ export class Race {
 
   result() {
     const won = this.state === 'done', left = this.time / this.limit, share = this.gotStars / Math.max(1, this.stars.length), knocks = this.hits + this.falls;
-    const m = { race: left >= .2 ? 3 : left >= .1 ? 2 : 1, stars: share >= .72 ? 3 : share >= .62 ? 2 : 1, rivals: 4 - (this.placed || 3), chase: this.caught < .5 ? 3 : this.caught < .75 ? 2 : 1, survive: knocks <= 1 ? 3 : knocks <= 2 ? 2 : 1, boss: knocks <= 2 ? 3 : knocks <= 5 ? 2 : 1 }[this.goal];
+    const m = { race: left >= .2 ? 3 : left >= .1 ? 2 : 1, stars: share >= .72 ? 3 : share >= .62 ? 2 : 1, rivals: 4 - (this.placed || 3), chase: this.caught < .5 ? 3 : this.caught < .75 ? 2 : 1, survive: knocks <= 1 ? 3 : knocks <= 2 ? 2 : 1, practice: 1, boss: knocks <= 2 ? 3 : knocks <= 5 ? 2 : 1 }[this.goal];
     return { won, goal: this.goal, why: this.why, time: this.clock, left: this.time, stars: this.gotStars, total: this.stars.length, combo: this.score - this.gotStars, best: this.best, need: this.need, place: this.placed, bonus: this.bonus, kills: this.kills, hits: this.hits, medal: won ? m : 0 };
   }
 }
