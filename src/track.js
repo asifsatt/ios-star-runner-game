@@ -192,6 +192,20 @@ export class Track {
   lane(f, side) { return side * (f.med + f.half) / 2; }
   fork(s) { return this.forks.find(k => s > k.a && s < k.b); }
 
+  // How far back a wall or blade at (s, u) first comes into clear view: a straight line from the camera that stays inside the bore and above the road.
+  sight(s, u, max = 420) {
+    const v = () => ({ set(x, y, z) { this.x = x; this.y = y; this.z = z; } }), A = v(), B = v(), f = {}; this.place(s, u, 2, B); let d = 24;
+    for (; d < max; d += 12) {
+      if (s - d < 0) return max; this.place(s - d, this.path ? this.line(s - d) * .8 : 0, 3.2, A);
+      for (let q = 6; q < d - 4; q += 6) {
+        const t = q / d, o = this.scalar(s - d + q, f).i * 3, x = A.x + (B.x - A.x) * t - this.P[o], y = A.y + (B.y - A.y) * t - this.P[o + 1], z = A.z + (B.z - A.z) * t - this.P[o + 2];
+        const X = x * this.Rt[o] + y * this.Rt[o + 1] + z * this.Rt[o + 2], Y = x * this.U[o] + y * this.U[o + 1] + z * this.U[o + 2], r = 1 / f.k;
+        if (this.glass[f.i] || f.curl < .9 ? Y < -.2 && Math.abs(X) < f.half : X * X + (Y - r) ** 2 > (r * (f.sq > .5 ? 1.25 : 1)) ** 2) return d - 12;
+      }
+    }
+    return max;
+  }
+
   items() {
     const st = this.stage, rand = rng(7919 * (st.seed + 1)), f = {}, vref = 88 + st.i;
     const stars = [], pads = [], kicks = [], shutters = [], rotors = [], waves = [];
@@ -216,11 +230,11 @@ export class Track {
     for (const k of this.forks) for (let i = k.a / STEP; i <= k.b / STEP; i++) if (this.med[i] > 0) path[i] = k.side * Math.max(k.side * path[i], this.med[i] + 2.6);
     for (const t of this.toks) {
       if (t.tail) continue;
-      if (t.kind === 'F') {        // every star is in the climbing lane, with shutters to shoot; every pad is in the other
+      if (t.kind === 'F') {        // every star is in the climbing lane, with a wall to shoot; every pad is in the other
         const side = this.forks.find(k => k.a === t.s).side;
         for (let s = t.s + 16; s < t.s + t.len - 10; s += s > t.s + 90 && s < t.s + t.len - 90 ? 8 : 13) { const n = stars.length; star(s, line(s)); if (stars.length > n && s > t.s + 90 && s < t.s + t.len - 90) stars[n].fork = 1; }
         for (const z of [.34, .5, .66]) { const s = t.s + t.len * z; this.scalar(s, f); pads.push({ s, u: this.lane(f, -side), fork: 1 }); }
-        for (const [z, d] of [[.46, -1], [.7, 1]]) { const s = t.s + t.len * z; this.scalar(s, f); shutters.push({ s, u: this.lane(f, side) + d * 3.2, hp: 1, fork: 1 }); }
+        for (const [z, d] of [[.62, 1]]) { const s = t.s + t.len * z; this.scalar(s, f); shutters.push({ s, u: this.lane(f, side) + d * 3.2, hp: 1, fork: 1 }); }
         continue;
       }
       if (t.arena) { if (t.s < A.a + LAP) { for (let s = t.s + 24; s < t.s + t.len - 24; s += 13) if (s % 180 < 125) star(s, line(s)); if (t.type === 'T') pads.push({ s: t.s + 200, u: line(t.s + 200) }); } continue; }
@@ -257,17 +271,21 @@ export class Track {
     const last = this.length - (A ? this.length - A.a + 60 : 160);
     const near = (s, r) => { for (let q = s - r; q <= s + r; q += STEP * 3) if (this.busy[clamp(q / STEP | 0, 0, n - 1)]) return true; return false; };
     const clash = (s, r) => [...shutters, ...rotors, ...kicks].some(o => Math.abs(o.s - s) < r);
+    // Every wall and blade must be in view for long enough to steer round it, even boosting in the ship you would have by then,
+    // with room after the one before it and after a landing. If a spot fails, look a little further on.
+    const V = this.vmax = (88 + st.i * 2.2) * 1.38, open = (s, u, time) => clear(s, 40) && !near(s, 40) && !clash(s, V * 1.4) && !air.some(z => s > z.a - 30 && s < z.b + V * .9) && this.sight(s, u) >= V * time;
+    const find = (s, u, time) => { for (let k = 0; k < 14; k++) { const q = s + k * 12; if (q > last) break; this.scalar(q, f); let c = u(q); if (!f.round) c = clamp(c, 4 - f.half, f.half - 4); if (open(q, c, time)) return [q, c]; } return null; };
     const gap = 1.25 - st.i * .02, more = st.twist === 'walls' || st.goal === 'survive' ? 1.6 : 1;      // hazards close up steadily from course to course
-    for (let s = 420; s < last; s += (150 + rand() * 90) * gap) {
-      this.scalar(s, f); if (near(s, 40)) continue;
-      const a = rand();
-      if (f.round && Math.abs(f.half - FULL) < .5 && f.sq < .01 && a < (st.rotor || 0) * .75 && clear(s, 60) && !clash(s, 130)) {
+    for (let s = 420; s < last; s += (100 + rand() * 70) * gap) {
+      const a = rand(), r1 = rand() - .5, r2 = rand(), r3 = rand(); this.scalar(s, f);
+      if (f.round && Math.abs(f.half - FULL) < .5 && f.sq < .01 && a < (st.rotor || 0) * .75) {
+        const at = find(s, () => 0, 1.7); if (!at || !this.scalar(s = at[0], f).round || Math.abs(f.half - FULL) > .5 || f.sq > .01) continue;
         const n = st.i > 12 && rand() < .5 ? 2 : 1;
         drop(stars, { a: s - 46, b: s + 46 }); rotors.push({ s, n, arc: n === 2 ? 1.05 : 1.5 + st.i * .03, spd: (rand() < .5 ? -1 : 1) * (.5 + st.i * .035), ph: rand() * 6.28 });
-      } else if (a > 1 - (st.shut || 0) * .5 * more && clear(s, 40) && !clash(s, 110)) {
-        const c = idealU(f, vref);
-        shutters.push({ s, u: c + (rand() - .5) * 8, hp: 1 });
-        if (st.i > 8 && rand() < .5) shutters.push({ s, u: c + (rand() < .5 ? -1 : 1) * 12, hp: 1 });
+      } else if (a > 1 - (st.shut || 0) * .5 * more ) {
+        const at = find(s, () => idealU(f, vref) + r1 * 8, 1.3); if (!at) continue; s = at[0];
+        shutters.push({ s, u: at[1], hp: 1 });
+        if (st.i > 8 && r2 < .5) { const c = at[1] - r1 * 8 + (r3 < .5 ? -1 : 1) * 12; this.scalar(s, f); const u = f.round ? wrap(c, f.half) : clamp(c, 4 - f.half, f.half - 4); if (this.sight(s, u) >= V * 1.3) shutters.push({ s, u, hp: 1 }); }
       }
     }
     for (let s = 480; s < last; s += gap * (st.goal === 'survive' ? .7 : 1) * (330 + rand() * 160) / (Math.max(.4, st.drones) * (1 + st.i * .03))) {
@@ -297,7 +315,7 @@ export class Track {
       const J = this.toks.find(t => t.type === 'J'); this.tips = [[14, 'steer'], [T[0].s * .55, 'star'], [T[0].s + 20, 'fire'], [T[1].s + 10, 'wall'], [J.s - 210, 'jump'], [this.forks[0].a - 300, 'fork'], [T[2].s - 10, 'pulse']];
     }
     const by = (a, b) => a.s - b.s;
-    shutters.forEach(o => { this.scalar(o.s, f); if (!f.round) o.u = clamp(o.u, -f.half + 4, f.half - 4); else o.u = wrap(o.u, f.half); o.c = o.u; o.ph = o.s * .37; if (st.twist === 'walls' && !o.fork) o.sway = f.round ? 6 : Math.max(0, Math.min(6, f.half - 5)); });
+    shutters.forEach(o => { this.scalar(o.s, f); if (!f.round) o.u = clamp(o.u, -f.half + 4, f.half - 4); else o.u = wrap(o.u, f.half); o.c = o.u; o.ph = o.s * .37; if (st.twist === 'walls' && !o.fork) o.sway = f.round ? 4.5 : Math.max(0, Math.min(4.5, f.half - 5)); });
     pads.forEach(o => { this.scalar(o.s, f); o.u = clamp(o.u, -f.half + 3, f.half - 3); });
     Object.assign(this, { stars: stars.sort(by), pads: pads.sort(by), kicks: kicks.sort(by), shutters: shutters.sort(by), rotors: rotors.sort(by), waves: waves.sort(by) });
   }

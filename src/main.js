@@ -153,8 +153,8 @@ function read(dt) {
   inp.steer = tSteer || g || kSteer; inp.fire = touch.size > 0 || keys.has(' ') || gf || save.auto; inp.pulse = wantPulse; wantPulse = false;
 }
 
-function say(a, b, t = 1.1) { const m = $('#msg'); m.textContent = a; m.classList.toggle('sub', !a); if (b) { const s = document.createElement('small'); s.textContent = b; m.append(s); } msgT = t; }
-let cellN = -1, queue = [], comboN = '';
+function say(a, b, t = 1.1, bad = false) { const m = $('#msg'); m.textContent = a; m.classList.toggle('sub', !a); m.classList.toggle('bad', bad); if (b) { const s = document.createElement('small'); s.textContent = b; m.append(s); } msgT = t; }
+let struck = false, cellN = -1, queue = [], comboN = '';
 function hud(force) {
   const { p } = race, L = race.track.length, t = race.time; const ck = $('#clock'); const left = Math.max(0, Math.round(L - p.s)), G = race.goal, fight = race.boss && !race.beat;
   ck.textContent = G === 'rivals' ? nth(race.place) : race.timed && !race.boss ? t.toFixed(1) : race.boss ? race.boss.t.toFixed(0) + 's' : left + 'm'; ck.classList.toggle('low', race.timed && !race.boss ? t < 10 : G === 'rivals' ? race.place > 3 : G === 'chase' && left < 900);
@@ -162,7 +162,7 @@ function hud(force) {
   const cb = race.chain >= 5 ? race.mult + '/' + race.chain : ''; if (cb !== comboN || force) { comboN = cb; $('#combo').innerHTML = cb ? `x${race.mult}<small>${race.chain} in a row</small>` : ''; }
   const gu = race.gust, ge = $('#gust'); ge.style.opacity = Math.min(1, Math.max(0, Math.abs(gu) - 6) / 14); ge.textContent = gu > 0 ? '\u203a\u203a\u203a' : '\u2039\u2039\u2039';
   const k = Math.min(1, p.s / (race.track.arena?.a ?? L)); $('#track s').style.transform = `scaleX(${k})`; $('#track i').style.left = k * 100 + '%';
-  const key = p.shield + race.st.shield * 20; if (key !== cellN || force) { cellN = key; $('#cells').innerHTML = Array.from({ length: race.st.shield }, (_, i) => `<i class="${i >= p.shield ? 'x' : p.shield === 1 ? 'last' : ''}"></i>`).join(''); }
+  const key = Math.max(0, p.shield) + race.st.shield * 20; if (key !== cellN || force) { cellN = key; const n = Math.max(0, p.shield), all = race.st.shield, sh = $('#shld'); $('#cells').innerHTML = Array.from({ length: all }, (_, i) => `<i class="${i >= n ? 'x' : ''}${i === n && struck ? ' gone' : ''}"></i>`).join(''); sh.firstElementChild.innerHTML = `<span>Shield</span><span>${n} of ${all}</span>`; sh.className = (n <= 1 ? 'low' : n <= all / 2 ? 'mid' : '') + (struck ? ' hit' : ''); if (struck) setTimeout(() => sh.classList.remove('hit'), 460); struck = false; }
   const n = race.score + race.bonus; if (force || $('#hs').dataset.n != n) { $('#hs').dataset.n = n; $('#hs').innerHTML = `<span class="stars">${starSVG}${n}</span>`; }
   $('#spd').innerHTML = `${Math.round(p.v * 9)} <small>km/h${p.line > .6 ? ', on the line' : ''}</small>`;
   // Fork cards: which lane is which, and the one you are heading into.
@@ -170,7 +170,7 @@ function hud(force) {
   if (fk) for (const [q, sd] of [['#fl', -1], ['#fr', 1]]) { const el = $(q), star = sd === fk.side, c = star ? 'st' : 'go'; if (el.dataset.k !== c) { el.dataset.k = c; el.innerHTML = `<u>${sd < 0 ? '&#9664;' : '&#9654;'}</u><b>${star ? 'Stars' : 'Speed'}</b>`; } el.style.background = star ? race.stage.star : ''; el.classList.toggle('sel', p.u * sd > 1.5); }
   $('#puls').style.setProperty('--q', p.pulse * 100 + '%'); $('#puls').classList.toggle('full', p.pulse >= 1); $('#fire').classList.toggle('dn', inp.fire); if (p.heat !== undefined) $('#fire').style.setProperty('--q', (p.heat || 0) * 100 + '%'); $('#stick i').style.transform = `translateX(${(tSteer || kSteer) * 40}px)`;
   const b = race.boss || race.raider, bb = $('#bossb'); bb.style.display = b && !b.dead && !b.gone ? 'block' : 'none'; if (b) { bb.firstElementChild.textContent = race.boss ? LINES[race.stage.line].boss : 'Raider'; $('#bossb s').style.transform = `scaleX(${Math.max(0, b.hp / b.max)})`; }
-  $('#flash').style.opacity = flash * (save.calm ? .15 : .5);
+  $('#flash').style.opacity = Math.max(flash * (save.calm ? .35 : 1), p.shield === 1 && p.dead <= 0 && race.state === 'race' ? .28 : 0);
 }
 const TIPS = id => { const keys = document.body.classList.contains('keys') || !matchMedia('(pointer:coarse)').matches; return {
   steer: ['Steer', keys ? 'Use the arrow keys, or A and D.' : 'Drag left and right on the left half of the screen.'],
@@ -181,11 +181,12 @@ const TIPS = id => { const keys = document.body.classList.contains('keys') || !m
   fork: ['Pick a lane', 'One side has all the stars. The other has boost pads.'],
   pulse: ['Pulse is ready', keys ? 'Press Shift to clear everything ahead.' : 'Tap Pulse to clear everything ahead.'],
 }[id]; };
+const HITS = w => ({ bolt: race.boss ? ['Hit by an ice bolt', 'Hit', 'Hit by a spine', 'Hit by a crown bolt'][race.stage.line] : 'You were shot', slag: race.boss ? 'Hit by burning slag' : 'Hit a mine', beam: 'Hit by the beam', warden: 'You hit the Warden', wall: 'You hit a wall', blade: 'Hit by the blade', rock: 'Hit a boulder', ship: 'You hit a ship' }[w] || 'Hit');
 function react(ev) {
   for (const e of ev) {
     snd.play(e);
     if (e.t === 'go') say('Go'); if (e.t === 'boost') haptic('medium'); if (e.t === 'star') haptic('soft');
-    if (e.t === 'hurt') { flash = 1; haptic('heavy'); } if (e.t === 'wreck') { say('Wrecked'); haptic('error'); }
+    if (e.t === 'hurt') { flash = 1; struck = true; haptic('heavy'); if (e.left) say(HITS(e.why), e.left === 1 ? (race.boss || race.goal === 'survive' ? 'Last shield. One more hit and you are out.' : 'Last shield') : `${e.left} shields left`, 1.3, true); } if (e.t === 'wreck') { say('Wrecked'); haptic('error'); }
     if (e.t === 'tip') { queue = []; say(...TIPS(e.id), 3); }
     if (e.t === 'flee') say('It broke away', 'Catch it again. Boost pads help.', 2);
     if (e.t === 'warn') { queue = []; snd.boss = race.stage.line === 3 ? 'crownboss' : 'boss'; say(LINES[race.stage.line].boss, ['Shoot when the green eye opens.', 'Its vents glow green in turn. Hit the lit one.', 'Break all three pods, then hit the core.', 'Hit the green core while it charges, then dodge the beam.'][race.stage.line], 3); } if (e.t === 'boss') snd.boss = null; if (e.t === 'boss') say('Warden down', '40 stars', 2.4); if (e.t === 'boom' || e.t === 'land') haptic('medium');
@@ -203,7 +204,7 @@ function frame(now) {
   if (!paused) {
     if (!demo) read(dt); const n = Math.max(1, Math.ceil(dt * 90)), pulse = inp.pulse;
     for (let i = 0; i < n; i++) { if (demo) race.step(dt / n, autopilot(race)); else { race.step(dt / n, inp); inp.pulse = false; } } inp.pulse = pulse;
-    const ev = race.ev; race.ev = []; view.events(ev); if (!demo) { react(ev); if ((msgT -= dt) <= 0) { if (queue.length && race.state === 'race') say(...queue.shift()); else $('#msg').textContent = ''; } flash *= Math.exp(-6 * dt); hud(); if ((race.state === 'done' || race.state === 'fail') && screen === 'race' && (overT += dt) > 1.7) finish(); }
+    const ev = race.ev; race.ev = []; view.events(ev); if (!demo) { react(ev); if ((msgT -= dt) <= 0) { if (queue.length && race.state === 'race') say(...queue.shift()); else $('#msg').textContent = ''; } flash *= Math.exp(-2.6 * dt); hud(); if ((race.state === 'done' || race.state === 'fail') && screen === 'race' && (overT += dt) > 1.7) finish(); }
     else if (race.state !== 'race') { race = null; attract(); }
     if (!demo) snd.engine(race.p.v, race.p.boost > 0, race.state === 'race'); view.draw(dt); if (raw < .2) view.adapt(raw);
   } else snd.engine(0, 0, false);

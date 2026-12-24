@@ -13,7 +13,8 @@ export const DRONES = {
   B: { name: 'Warden', hp: 34, speed: 1, size: 3.6, stars: 40 },
 };
 // How enemy ships fly: they close at `close`, hold `hold` metres ahead for `stay` seconds so you can shoot, then break away or, if `drop` is set, fall back at you that fast.
-export const FLY = { d: { hold: 42, stay: 5 }, w: { hold: 46, stay: 5.5 }, g: { hold: 46, stay: 7 }, s: { hold: 40, stay: 3, drop: 14 }, r: { hold: 78, stay: 1, drop: 30 } }, CLOSE = 55;
+export const FLY = { d: { hold: 42, stay: 5 }, w: { hold: 46, stay: 5.5 }, g: { hold: 52, stay: 7 }, s: { hold: 40, stay: 3, drop: 14 }, r: { hold: 78, stay: 1, drop: 30 } }, CLOSE = 55;
+export const BOLT = 32, SLAG = 30, STAND = 54;      // how fast shots and slag close on you, and how far ahead a Warden holds: about 1.7 seconds to dodge
 export const PUSH = 72, TOUCH = 3.1;      // the most a bend can throw you sideways (always less than the thrusters), and how close counts as touching a star
 export const refSpeed = i => 84 + i * 1.8;
 
@@ -149,8 +150,8 @@ export class Race {
     // A star left behind breaks the chain, unless it was in the other lane of a fork or passed under a jump.
     while (this.si < this.stars.length && this.stars[this.si].s < p.s - 2) { const o = this.stars[this.si++]; if (!o.got && !track.fork(o.s + 40) && !track.fork(o.s) && this.chain && !p.air && p.dead <= 0 && !(track.scalar(o.s, this.h ||= {}).med > .3 && o.u * p.u < 0)) { if (this.chain >= CHAIN[0]) this.emit('drop'); this.chain = 0; } }
     for (const o of this.shutters) if (o.sway) o.u = o.c + Math.sin(this.clock * 1.1 + o.ph) * o.sway;
-    for (const o of this.shutters) if (o.hp > 0 && o.s > s0 && o.s <= p.s + 1.5 && Math.abs(this.du(p.u, o.u, g)) < 4.6 && p.h < 3) { o.hp = 0; this.emit('boom', { s: o.s, u: o.u, big: 0 }); this.hurt(); }
-    for (const o of track.rotors) if (o.s > s0 && o.s <= p.s && this.blocked(o, p.u)) this.hurt();
+    for (const o of this.shutters) if (o.hp > 0 && o.s > s0 && o.s <= p.s + 1.5 && Math.abs(this.du(p.u, o.u, g)) < 4.6 && p.h < 3) { o.hp = 0; this.emit('boom', { s: o.s, u: o.u, big: 0 }); this.hurt('wall'); }
+    for (const o of track.rotors) if (o.s > s0 && o.s <= p.s && this.blocked(o, p.u)) this.hurt('blade');
 
     // Weapons
     const W = st.weapon || 'laser', mid = { s: p.s + 3, u: p.u, h: p.h + .8, d: 0, pierce: st.pierce };
@@ -180,7 +181,7 @@ export class Race {
       for (const e of this.enemies) if (e.s > p.s - 10 && e.s < p.s + st.reach + 60) this.damage(e, 14);
       for (const o of this.shutters) if (o.hp > 0 && o.s > p.s && o.s < p.s + st.reach) { o.hp = 0; this.emit('boom', { s: o.s, u: o.u, big: 0 }); }
     }
-    for (const m of this.mines) if (!m.gone && m.s > s0 - 1 && m.s <= p.s + 1.2 && p.h < 1.4 && Math.abs(this.du(p.u, m.u, g)) < 2.4) { m.gone = true; this.hurt(); }
+    for (const m of this.mines) if (!m.gone && m.s > s0 - 1 && m.s <= p.s + 1.2 && p.h < 1.4 && Math.abs(this.du(p.u, m.u, g)) < 2.4) { m.gone = true; this.hurt('slag', m); }
     this.world(dt);
     if (track.arena && p.s > track.arena.seam) this.lap();
   }
@@ -202,9 +203,9 @@ export class Race {
     Object.assign(p, { u: k && f.med > .3 ? track.lane(f, p.u < 0 ? -1 : 1) : 0, uv: 0, h: 0, vh: 0, air: false, v: 48, inv: 2.2, dead: 0, shield: p.shield > 0 ? p.shield : this.st.shield });
     this.emit('respawn');
   }
-  hurt() {
+  hurt(why) {
     const { p } = this; if (p.inv > 0 || p.dead > 0) return;
-    this.hits++; this.chain = 0; p.shield--; p.inv = 1.6; p.v *= .62; p.boost = 0; this.emit('hurt');
+    this.hits++; this.chain = 0; p.shield--; p.inv = 1.6; p.v *= .62; p.boost = 0; this.emit('hurt', { why, left: Math.max(0, p.shield) });
     if (p.shield <= 0) { p.dead = 1.6; this.emit('wreck'); if (this.goal === 'survive' || this.boss) this.fail('wreck'); }
   }
   damage(e, d, u) {
@@ -261,14 +262,14 @@ export class Race {
       }
       if (e.kind === 'w') e.u = e.u0 + Math.sin(e.t * 2) * 7;
       if (e.kind === 'r' && ds > 14) e.u += clamp(this.du(p.u, e.u, f), -1, 1) * 5 * dt;
-      if (e.kind === 'g' && ds < 64 && !e.off) {
+      if (e.kind === 'g' && ds < 70 && !e.off) {
         e.u += clamp(this.du(p.u, e.u, f), -1, 1) * 6 * dt; e.cd -= dt;
         if (e.cd <= 0 && p.dead <= 0) { e.cd = 1.7; this.volley(e, 1, f); }
       }
       e.s += v * dt;
       if (!f.round) e.u = clamp(e.u, -f.half + 2, f.half - 2); else e.u = wrap(e.u, f.half);
       if (f.med > 1 && Math.abs(e.u) < f.med + 2) e.u += (e.u < 0 ? -1 : 1) * 30 * dt;
-      if (Math.abs(e.s - p.s) < 2.8 && Math.abs(this.du(p.u, e.u, f)) < k.size + .9 && Math.abs(p.h - e.h + 1.2) < 2.6 && p.inv <= 0 && p.dead <= 0) { this.damage(e, 6); this.hurt(); }
+      if (Math.abs(e.s - p.s) < 2.8 && Math.abs(this.du(p.u, e.u, f)) < k.size + .9 && Math.abs(p.h - e.h + 1.2) < 2.6 && p.inv <= 0 && p.dead <= 0) { this.damage(e, 6); this.hurt(e.kind === 'm' ? 'rock' : 'ship', e); }
       if (e.kind !== 'C' && (e.s < p.s - 25 || e.s > p.s + 520)) e.gone = true;
     }
     for (const b of this.shots) {
@@ -289,23 +290,23 @@ export class Race {
       if (b.life > 0) for (const o of track.rotors) if (o.s > s0 && o.s <= b.s && this.blocked(o, b.u)) b.life = 0;
     }
     for (const b of this.bolts) {
-      b.t += dt; b.s += (p.v - 46) * dt; b.u += b.uv * dt * .95; track.scalar(b.s, f);
+      b.t += dt; b.s += (p.v - BOLT) * dt; b.u += b.uv * dt; track.scalar(b.s, f);
       if (f.round) b.u = wrap(b.u, f.half);
-      if (Math.abs(b.s - p.s) < 1.8 && Math.abs(this.du(p.u, b.u, f)) < 1.7 && p.h < 2.4 && p.dead <= 0) { b.t = 9; this.hurt(); }
+      if (Math.abs(b.s - p.s) < 1.8 && Math.abs(this.du(p.u, b.u, f)) < 1.7 && p.h < 2.4 && p.dead <= 0) { b.t = 9; this.hurt('bolt', b); }
       if (b.s < p.s - 12 || b.t > 4) b.gone = true;
     }
     this.enemies = this.enemies.filter(e => !e.dead && !e.gone);
     this.shots = this.shots.filter(b => b.life > 0); this.bolts = this.bolts.filter(b => !b.gone);
-    for (const m of this.mines) { m.t += dt; m.s += Math.max(0, p.v - 36) * dt; }      // they skid along, so there is time to steer
+    for (const m of this.mines) { m.t += dt; m.s += Math.max(0, p.v - SLAG) * dt; }      // they skid along, so there is time to steer
     if (this.mines.length) this.mines = this.mines.filter(m => !m.gone && m.s > p.s - 12);
   }
-  volley(e, n, f, gap = 7.5) { const { p } = this; for (let i = 0; i < n; i++) this.bolts.push({ s: e.s - 2, u: e.u, uv: this.du(p.u, e.u, f) + (i - (n - 1) / 2) * gap, h: 1, t: 0 }); this.emit('bolt'); }
+  volley(e, n, f, gap = 7.5) { const { p } = this; for (let i = 0; i < n; i++) this.bolts.push({ s: e.s - 2, u: e.u, uv: (this.du(p.u, e.u, f) + (i - (n - 1) / 2) * gap) * .95 * BOLT / Math.max(20, e.s - p.s), h: 1, t: 0 }); this.emit('bolt'); }
 
   // The four Wardens. Each holds station ahead, and each is hurt in a different way (see guard).
   warden(e, dt, f) {
-    const { p } = this, ds = e.s - p.s, near = ds < 62; e.t += dt; e.flash -= dt; let v = .45 * this.st.speed;
+    const { p } = this, ds = e.s - p.s, near = ds < STAND + 16; e.t += dt; e.flash -= dt; let v = .45 * this.st.speed;
     if (near) {
-      v = p.v + (46 - ds) * 1.6; e.eng = (e.eng || 0) + dt; e.cd -= dt; e.open -= dt;
+      v = p.v + (STAND - ds) * 1.6; e.eng = (e.eng || 0) + dt; e.cd -= dt; e.open -= dt;
       e.u += (clamp(this.du(p.u, e.u, f), -1, 1) * 7 + Math.cos(e.t * 1.3) * (e.type === 1 ? 7 : 12)) * dt;
       const live = p.dead <= 0;
       if (e.type === 0) {                 // Rime: opens its eye, fires three, then shuts
@@ -323,13 +324,13 @@ export class Race {
         if (b) {
           b.t += dt; b.on = b.t > 1.5; if (b.on && !b.shot) { b.shot = true; this.emit('beam'); }
           b.u = e.u + b.dir * (b.on ? -9 + (b.t - 1.5) * 11 : -9); if (f.round) b.u = wrap(b.u, f.half);
-          if (b.on && live && p.h < 3 && Math.abs(this.du(p.u, b.u, f)) < 1.5) this.hurt();
+          if (b.on && live && p.h < 3 && Math.abs(this.du(p.u, b.u, f)) < 1.5) this.hurt('beam');
           if (b.t > 3.1) { this.beam = null; e.cd = 1.7; if (live) this.volley(e, 3, f, 9); }
         }
       }
     }
     e.s += v * dt; if (f.round) e.u = wrap(e.u, f.half); else e.u = clamp(e.u, 4 - f.half, f.half - 4);
-    if (Math.abs(ds) < 3.4 && Math.abs(this.du(p.u, e.u, f)) < 4.4 && p.inv <= 0 && p.dead <= 0) this.hurt();
+    if (Math.abs(ds) < 3.4 && Math.abs(this.du(p.u, e.u, f)) < 4.4 && p.inv <= 0 && p.dead <= 0) this.hurt('warden', e);
   }
 
   // Rival ships: each keeps its own pace, bends a little toward yours, and can be shot or bumped.
@@ -366,7 +367,7 @@ export function autopilot(race, skill = 1) {
   const dodge = (o, w) => { const d = race.du(target, o.u, f); if (Math.abs(d) < w) target = o.u + (race.du(p.u, o.u, f) >= 0 ? w : -w); };
   for (const o of race.shutters) if (o.hp > 0 && o.s > p.s && o.s < p.s + 110) { fire = true; if (o.s < p.s + 80) dodge(o, 6); }
   for (const e of race.enemies) if (e.s > p.s && e.s < p.s + 120) { fire = true; if (e.s < p.s + (FLY[e.kind] ? 24 : 40)) dodge(e, 5); else if (skill > .8 && bestS > 1e8) target = e.u; }
-  for (const b of race.bolts) if (b.s > p.s && b.s < p.s + 45) dodge({ u: b.u + b.uv * .95 * (b.s - p.s) / 46 }, 3.6);
+  for (const b of race.bolts) if (b.s > p.s && b.s < p.s + 45) dodge({ u: b.u + b.uv * (b.s - p.s) / BOLT }, 3.6);
   for (const o of track.rotors) if (o.s > p.s && o.s < p.s + 130) {
     const t = (o.s - p.s) / Math.max(30, p.v), seg = 6.2832 / o.n;
     const mid = (o.ph + o.spd * (race.clock + t) + o.arc + (seg - o.arc) / 2) * R;

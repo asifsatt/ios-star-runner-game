@@ -46,7 +46,7 @@ export class Sound {
       case 'land': this.tone(120, 40, .18, 'sine', .5); break;
       case 'bolt': this.tone(520, 140, .22, 'sawtooth', .09); break;
       case 'pulse': this.tone(70, 900, .5, 'sawtooth', .2); this.hiss(.9, 6000, .4); break;
-      case 'hurt': this.hiss(.3, 1400, .6); this.tone(200, 60, .3, 'square', .2); break;
+      case 'hurt': if (e.left === 1) for (const i of [0, 1, 2]) setTimeout(() => this.tone(880, 860, .12, 'square', .16), 250 + i * 190); this.hiss(.45, 1800, .8); this.tone(420, 50, .45, 'sawtooth', .26); this.tone(200, 60, .3, 'square', .2); break;
       case 'wreck': case 'fall': this.tone(420, 40, .9, 'sawtooth', .2); break;
       case 'blast': this.hiss(.4, 2200, .45); this.tone(130, 34, .3, 'sine', .45); break;
       case 'flee': this.tone(180, 1500, .8, 'sawtooth', .16); this.hiss(.8, 5200, .3); break;
