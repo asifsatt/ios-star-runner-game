@@ -1,5 +1,5 @@
 // Race simulation. Deterministic for a given input stream; emits events for sound and effects.
-import { Track, wrap, idealU, slope, ROAD, FULL, R, GRAV } from './track.js';
+import { Track, rng, LAP, wrap, idealU, slope, ROAD, FULL, R, GRAV } from './track.js';
 const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
 export const DRONES = {
   d: { name: 'Drifter', hp: 1, speed: .45, size: 1.8, stars: 1 },
@@ -7,10 +7,21 @@ export const DRONES = {
   g: { name: 'Gunner', hp: 3, speed: .5, size: 2, stars: 3 },
   r: { name: 'Rammer', hp: 2, speed: -.2, size: 1.8, stars: 2 },
   s: { name: 'Hauler', hp: 3, speed: .3, size: 2.5, stars: 2 },
-  B: { name: 'Warden', hp: 42, speed: 1, size: 3.6, stars: 40 },
+  m: { name: 'Boulder', hp: 2, speed: 0, size: 2.3, stars: 1 },
+  p: { name: 'Pod', hp: 5, speed: 0, size: 1.7, stars: 1 },
+  C: { name: 'Raider', hp: 40, speed: .9, size: 2.6, stars: 120 },
+  B: { name: 'Warden', hp: 34, speed: 1, size: 3.6, stars: 40 },
 };
 export const refSpeed = i => 84 + i * 1.8;
 
+export const WARDEN = [100, 145, 220, 260];
+export const FIELD = 6, CHAIN = [20, 50, 100];          // ships in a rival race; stars in a row for x2, x3 and x4
+// Where each Warden can be hurt, and how much of a shot gets through there and elsewhere.
+export function guard(e, u, race) {
+  if (e.type === 1) return Math.abs(u - e.u - e.side * 3.1) < 2.1 ? 1.7 : .5;
+  if (e.type === 2) return race.enemies.some(o => o.kind === 'p' && !o.dead) ? .15 : 1.4;
+  return e.open > 0 ? 1.9 : .45;
+}
 export const CONVERGE = 60;
 // Where a shot is heading: twin beams steer by the line between them, so the pair stays together.
 const aim = b => b.off ? b.u - b.off * Math.max(0, 1 - b.d / CONVERGE) : b.u;
@@ -18,9 +29,19 @@ const aim = b => b.off ? b.u - b.off * Math.max(0, 1 - b.d / CONVERGE) : b.u;
 export class Race {
   constructor(stage, stats) {
     this.stage = stage; this.st = stats; this.track = new Track(stage);
-    this.limit = Math.round(this.track.length / refSpeed(stage.i) * 1.04) + 4;
+    // `help` is 0 to 3: more time and shields after failed tries. `lane` is only used by the autopilot.
+    const help = this.help = stats.help || 0, goal = this.goal = stage.goal || 'race', tw = this.twist = stage.twist || '';
+    if (tw === 'surge') stats = this.st = { ...stats, speed: stats.speed * 1.12 };
+    const bonus = goal === 'survive' ? 2 : goal === 'boss' ? 1 : 0; stats = this.st = { ...stats, shield: stats.shield + bonus + (goal === 'race' || goal === 'stars' ? 0 : help) };
+    this.timed = goal === 'race' || goal === 'stars' || goal === 'boss';
+    this.limit = Math.round((this.track.arena?.a ?? this.track.length) / (refSpeed(stage.i) * (tw === 'surge' ? 1.1 : 1)) * (1.03 - stage.i * .0095 + help * .06)) + 4;
+    this.need = goal === 'stars' ? Math.round(this.track.stars.length * (.44 + stage.i * .005 - help * .08)) : 0;
+    this.rand = rng(613 + (stage.seed ?? 0) * 7); this.rec = []; this.recT = 0; this.chain = 0; this.best = 0; this.si = 0; this.score = 0; this.repairs = 0; this.why = ''; this.gust = 0;
+    this.mines = []; this.beam = null; this.drop = {}; this.rock = 5; this.rivals = [];
+    const base = refSpeed(stage.i) * (tw === 'surge' ? 1.1 : 1);
+    if (goal === 'rivals') for (let i = 0; i < FIELD - 1; i++) this.rivals.push({ i, s: 20 + i * 7, u: [-6, 6, -3, 3, 0][i], v: 40, h: 0, off: [-5, 5, -2.5, 2.5, 0][i], side: i % 2 ? 1 : -1, pace: base * (1.2 + stage.i * .004 - i * .045 - help * .03), slow: 0, stun: 0, bump: 0 });
     this.time = this.limit; this.clock = 0; this.state = 'count'; this.count = 2.4;
-    this.p = { s: 12, u: 0, v: 0, uv: 0, h: 0, vh: 0, air: false, shield: stats.shield, boost: 0, inv: 0, dead: 0, cd: 0, pulse: 0, steer: 0, line: 0 };
+    this.p = { s: 12, u: 0, v: 0, uv: 0, h: 0, vh: 0, air: false, shield: stats.shield, boost: 0, inv: 0, dead: 0, cd: 0, pulse: 0, steer: 0, line: 0 }; this.p.shield = stats.shield;
     const t = this.track;
     this.stars = t.stars.map(o => ({ ...o, got: false })); this.shutters = t.shutters.map(o => ({ ...o }));
     this.enemies = []; this.shots = []; this.bolts = [];
@@ -28,7 +49,11 @@ export class Race {
     this.ev = []; this.f = {}; this.g = {}; this.gun = 0;
   }
   emit(t, o) { this.ev.push({ t, ...o }); }
-  du(a, b, f) { return f.round ? wrap(a - b, FULL) : a - b; }
+  du(a, b, f) { return f.round ? wrap(a - b, f.half) : a - b; }
+  fail(why) { this.state = 'fail'; this.why = why; this.emit('fail'); }
+  get place() { return 1 + this.rivals.filter(r => r.s > this.p.s).length; }
+  get mult() { return 1 + CHAIN.filter(n => this.chain >= n).length; }
+  hole(s, u) { for (const h of this.track.holes) if (s > h.a && s < h.b && u * h.side > .2 && this.clock - (this.drop[h.a] ?? 1e9) > .35) return h; return null; }
 
   step(dt, inp) {
     const { p, st, track } = this, f = track.scalar(p.s, this.f);
@@ -38,9 +63,10 @@ export class Race {
       return;
     }
     if (this.state !== 'race') { p.v += ((this.state === 'done' ? st.speed : 0) - p.v) * dt * 1.2; p.s = Math.min(p.s + p.v * dt, track.total - 60); p.h += (0 - p.h) * dt * 5; return; }
-    this.clock += dt; const before = this.time; this.time -= dt;
-    if (this.time < 10 && Math.ceil(this.time) !== Math.ceil(before)) this.emit('low');
-    if (this.time <= 0) { this.time = 0; this.state = 'fail'; this.emit('fail'); return; }
+    this.clock += dt; const before = this.time; if (this.timed && !this.boss) this.time -= dt;
+    if (!this.boss && (this.recT -= dt) <= 0) { this.recT += .2; this.rec.push([p.s, p.u, p.h]); }
+    if (this.timed && !this.boss && this.time < 10 && Math.ceil(this.time) !== Math.ceil(before)) this.emit('low');
+    if (this.time <= 0) { this.time = 0; this.fail('time'); return; }
     p.inv = Math.max(0, p.inv - dt); p.boost = Math.max(0, p.boost - dt); p.cd -= dt;
 
     if (p.dead > 0) {
@@ -52,18 +78,21 @@ export class Race {
     // Speed: base cap, boost, and a bonus for holding the fast line through bends.
     const ideal = idealU(f, p.v), bending = Math.abs(f.bend) > .0012;
     p.line = bending && !p.air ? clamp(1 - Math.abs(this.du(p.u, ideal, f)) / 11, 0, 1) : 0;
-    let cap = st.speed * (bending ? .93 + .13 * p.line : 1);
+    let cap = st.speed * (bending ? .93 + .13 * p.line : 1) * (track.pitch[f.i] < -.5 ? 1.25 : 1);      // long drops run fast
     if (p.boost > 0) cap *= 1.38;
     p.v += (cap - p.v) * dt * (p.v < cap ? (p.boost > 0 ? 3 : .9) : .8);
 
     // Sideways: thrusters, the push of the bend, and gravity pulling back to the floor.
     const steer = p.steer += (clamp(inp.steer, -1, 1) - p.steer) * Math.min(1, dt * 14);
     const ang = slope(p.u, f.k);
-    let a = steer * 132 * st.grip * (p.air ? .6 : 1) - p.uv * 3.6;
+    let a = steer * 132 * st.grip * (p.air ? .6 : 1) * (this.twist === 'ice' ? .68 : 1) - p.uv * (this.twist === 'ice' ? 2.1 : 3.6);
+    // Crosswind: slow, readable gusts on anything without a roof.
+    this.gust = this.twist === 'wind' && f.curl < .8 ? Math.sin(this.clock * .8 + this.track.length) * (20 + this.stage.i * .8) : 0; a += this.gust;
     if (!p.air) a += -f.bend * p.v * p.v * (f.curl > .4 ? Math.cos(ang) : .35) - GRAV * Math.sin(ang);
     p.uv += a * dt; p.u += p.uv * dt;
-    if (f.round) p.u = wrap(p.u, FULL);
+    if (f.round) p.u = wrap(p.u, f.half);
     else {
+      if (f.med > .3 && Math.abs(p.u) < f.med + 1.4) { const sg = p.u < 0 ? -1 : 1; p.u = sg * Math.min(f.med + 1.4, Math.abs(p.u) + 60 * dt); if (p.uv * sg < 0) p.uv *= -.2; }
       const m = f.half - 1.3;
       if (Math.abs(p.u) > m) {
         const o = Math.abs(p.u) - m, sg = Math.sign(p.u);
@@ -73,10 +102,13 @@ export class Race {
     }
 
     const s0 = p.s; p.s += p.v * dt;
+    for (const h of track.holes) if (this.drop[h.a] === undefined && p.s > h.a - 130 && p.s < h.b) { this.drop[h.a] = this.clock; this.emit('crack'); }
+    for (const k of track.forks) if (s0 <= k.a - 90 && p.s > k.a - 90) this.emit('fork', { side: k.side });
     const g = track.scalar(p.s, this.g);
     // Height
     if (!p.air) {
-      if (!g.solid) { p.air = true; p.vh = p.v * .21; p.h = 4.5; this.emit('jump'); }
+      if (this.hole(p.s, p.u)) { p.air = true; p.vh = -4; p.h = 0; p.sank = true; }
+      else if (!g.solid) { p.air = true; p.vh = p.v * .21; p.h = 4.5; this.emit('jump'); }
       else {
         p.h = g.lift;
         for (const k of track.kicks) if (k.s > s0 - 14 && k.s - 14 < p.s && Math.abs(this.du(p.u, k.u, g)) < 3.4) {
@@ -85,21 +117,33 @@ export class Race {
         }
       }
     } else {
-      p.vh -= 42 * (1 - st.glide) * dt; p.h += p.vh * dt;
-      if (g.solid && p.h <= g.lift && p.h > -2.6) { p.air = false; p.h = g.lift; p.vh = 0; this.emit('land'); }
-      else if (p.h < -9 || (g.solid && p.h <= -2.6)) { this.falls++; p.dead = 1; p.fell = true; this.emit('fall'); return; }
+      p.vh -= 42 * (1 - st.glide) * (this.twist === 'float' && !p.sank ? .62 : 1) * dt; p.h += p.vh * dt;
+      const hole = this.hole(p.s, p.u), floor = g.solid && !hole;
+      if (floor && p.h <= g.lift && p.h > (p.sank ? -1.6 : -2.6)) { p.air = false; p.sank = false; p.h = g.lift; p.vh = 0; this.emit('land'); }
+      else if (p.h < -9 || (floor && p.h <= (p.sank ? -1.6 : -2.6))) { this.falls++; p.dead = 1; p.fell = true; p.hole = p.sank; this.chain = 0; this.emit('fall', { hole: p.sank, s: p.s }); if (this.goal === 'survive' && --p.shield <= 0) this.fail('wreck'); return; }
     }
-    if (p.s >= track.length) { this.state = 'done'; this.emit('done'); return; }
+    if (this.beat > 0 && (this.beat -= dt) <= 0) { this.state = 'done'; this.emit('done'); return; }
+    if (p.s >= track.length) {
+      if (this.need && this.gotStars < this.need) return this.fail('stars');
+      if (this.rivals.length && this.place > 3) { this.placed = this.place; return this.fail('place'); }
+      if (this.goal === 'chase') return this.fail('away');
+      this.placed = this.place; this.state = 'done'; this.emit('done'); return;
+    }
 
     // Pickups
     if (p.h < 1.6 + g.lift) {
       for (const o of this.stars) if (!o.got && o.s > s0 - 1.5 && o.s <= p.s + 1.5 && Math.abs(this.du(p.u, o.u, g)) < 2.6) {
-        o.got = true; this.gotStars++; p.pulse = Math.min(1, p.pulse + .035 * st.charge); this.emit('star', { s: o.s, u: o.u });
+        o.got = true; this.gotStars++; const m = this.mult; this.chain++; this.best = Math.max(this.best, this.chain); this.score += this.mult + (o.fork ? 1 : 0); if (this.mult > m) this.emit('chain', { n: this.mult });
+        if ((this.goal === 'survive' && this.chain % 30 === 0 || this.boss && this.chain % 20 === 0) && p.shield < st.shield) { p.shield++; this.repairs++; this.emit('mend'); }
+        p.pulse = Math.min(1, p.pulse + .035 * st.charge); this.emit('star', { s: o.s, u: o.u });
       }
       for (const o of track.pads) if (o.s + 6 > s0 && o.s - 6 <= p.s && Math.abs(this.du(p.u, o.u, g)) < 3.6) {
         if (p.boost < st.boost - .3) this.emit('boost'); p.boost = st.boost;
       }
     }
+    // A star left behind breaks the chain, unless it was in the other lane of a fork or passed under a jump.
+    while (this.si < this.stars.length && this.stars[this.si].s < p.s - 2) { const o = this.stars[this.si++]; if (!o.got && !track.fork(o.s + 40) && !track.fork(o.s) && this.chain && !p.air && p.dead <= 0 && !(track.scalar(o.s, this.h ||= {}).med > .3 && o.u * p.u < 0)) { if (this.chain >= CHAIN[0]) this.emit('drop'); this.chain = 0; } }
+    for (const o of this.shutters) if (o.sway) o.u = o.c + Math.sin(this.clock * 1.1 + o.ph) * o.sway;
     for (const o of this.shutters) if (o.hp > 0 && o.s > s0 && o.s <= p.s + 1.5 && Math.abs(this.du(p.u, o.u, g)) < 4.6 && p.h < 3) { o.hp = 0; this.emit('boom', { s: o.s, u: o.u, big: 0 }); this.hurt(); }
     for (const o of track.rotors) if (o.s > s0 && o.s <= p.s && this.blocked(o, p.u)) this.hurt();
 
@@ -121,7 +165,16 @@ export class Race {
       for (const e of this.enemies) if (e.s > p.s - 10 && e.s < p.s + st.reach + 60) this.damage(e, 14);
       for (const o of this.shutters) if (o.hp > 0 && o.s > p.s && o.s < p.s + st.reach) { o.hp = 0; this.emit('boom', { s: o.s, u: o.u, big: 0 }); }
     }
+    for (const m of this.mines) if (!m.gone && m.s > s0 - 1 && m.s <= p.s + 1.2 && p.h < 1.4 && Math.abs(this.du(p.u, m.u, g)) < 2.4) { m.gone = true; this.hurt(); }
     this.world(dt);
+    if (track.arena && p.s > track.arena.seam) this.lap();
+  }
+  // Moves everything back one lap of the boss arena and lays its stars again.
+  lap() {
+    const { p, track } = this; this.laps = (this.laps || 0) + 1; p.s -= LAP;
+    for (const l of [this.enemies, this.shots, this.bolts, this.mines]) for (const o of l) o.s -= LAP;
+    for (const o of this.stars) if (o.s >= track.arena.a && (o.s < p.s - 30 || o.s > p.s)) o.got = false;
+    this.si = this.stars.findIndex(o => o.s > p.s - 2); this.emit('lap');
   }
 
   blocked(o, u) {
@@ -130,21 +183,23 @@ export class Race {
   }
   respawn() {
     const { p, track } = this;
-    if (p.fell) { for (const t of track.toks) if (t.type === 'J' && t.edge <= p.s + 60 && t.land > p.s - 20) p.s = t.land + 12; }
-    Object.assign(p, { u: 0, uv: 0, h: 0, vh: 0, air: false, v: 48, inv: 2.2, dead: 0, fell: false, shield: p.shield > 0 ? p.shield : this.st.shield });
+    if (p.fell) { for (const t of track.toks) if (t.type === 'J' && t.edge <= p.s + 60 && t.land > p.s - 20) p.s = t.land + 12; for (const h of track.holes) if (p.s > h.a - 20 && p.s < h.b + 4) p.s = h.b + 6; }
+    const f = track.scalar(p.s, {}), k = track.fork(p.s);
+    Object.assign(p, { u: k && f.med > .3 ? track.lane(f, p.u < 0 ? -1 : 1) : 0, sank: false, uv: 0, h: 0, vh: 0, air: false, v: 48, inv: 2.2, dead: 0, fell: false, shield: p.shield > 0 ? p.shield : this.st.shield });
     this.emit('respawn');
   }
   hurt() {
     const { p } = this; if (p.inv > 0 || p.dead > 0) return;
-    this.hits++; p.shield--; p.inv = 1.6; p.v *= .62; p.boost = 0; this.emit('hurt');
-    if (p.shield <= 0) { p.dead = 1.6; this.emit('wreck'); }
+    this.hits++; this.chain = 0; p.shield--; p.inv = 1.6; p.v *= .62; p.boost = 0; this.emit('hurt');
+    if (p.shield <= 0) { p.dead = 1.6; this.emit('wreck'); if (this.goal === 'survive' || this.boss) this.fail('wreck'); }
   }
-  damage(e, d) {
-    if (e.dead) return; e.hp -= d; e.flash = .1;
+  damage(e, d, u) {
+    if (e.dead) return; if (e.kind === 'B') { const m = u === undefined ? 1 : guard(e, u, this); d *= m; e.weak = m > 1; } e.hp -= d; e.flash = .1;
     if (e.hp <= 0) {
       e.dead = true; const k = DRONES[e.kind]; this.kills++; this.bonus += k.stars; this.p.pulse = Math.min(1, this.p.pulse + .07 * this.st.charge);
-      this.emit('boom', { s: e.s, u: e.u, big: e.kind === 'B' ? 2 : 1, stars: k.stars });
-      if (e.kind === 'B') { this.bolts.length = 0; this.emit('boss'); }
+      this.emit('boom', { s: e.s, u: e.u, big: 'BC'.includes(e.kind) ? 2 : 1, stars: k.stars });
+      if (e.kind === 'B') { this.bolts.length = this.mines.length = 0; this.beam = null; this.beat = 2.6; this.fight = e.t; this.p.inv = 9; for (const o of this.enemies) if (o.kind === 'p') o.dead = true; this.emit('boss'); }
+      if (e.kind === 'C') { this.mines.length = 0; this.caught = this.p.s / this.track.length; this.state = 'done'; this.emit('caught'); this.emit('done'); }
     } else this.emit('hit', { s: e.s, u: e.u });
   }
 
@@ -152,34 +207,42 @@ export class Race {
     const { p, track, st } = this, f = this.g, w = track.waves;
     while (this.wi < w.length && w[this.wi].s < p.s + 340) {
       const q = w[this.wi++], k = DRONES[q.kind];
-      const hp = q.kind === 'B' ? k.hp + this.stage.line * 22 : k.hp;
+      const hp = (q.kind === 'B' ? WARDEN[this.stage.line] : q.kind === 'C' ? k.hp + this.stage.i * 15 : k.hp) * ('BC'.includes(q.kind) ? 1 - this.help * .12 : 1);
       const e = { ...q, u0: q.u, hp, max: hp, t: 0, cd: 1.2, flash: 0, h: 1.3 };
-      if (q.kind === 'B') { this.boss = e; e.h = 2.4; this.emit('warn'); }
+      if (q.kind === 'C') { this.raider = e; e.cd = 3; }
+      if (q.kind === 'B') { this.boss = e; e.type = this.stage.line; e.side = 1; e.open = 0; e.h = 3; p.shield = st.shield; this.emit('warn'); }
       this.enemies.push(e);
     }
+    if (this.twist === 'meteors' && !this.boss && p.s < track.length - 260 && (this.rock -= dt) <= 0) {
+      this.rock = 1.5 + this.rand() * 1.6 - this.stage.i * .03; const s = p.s + p.v * 1.75 + this.rand() * 30; track.scalar(s, f);
+      if (!f.round && f.solid && f.lift < .1 && f.curl < .8) { const m = f.half - 3; this.enemies.push({ kind: 'm', s, u: clamp(p.u + (this.rand() - .5) * 14, -m, m), hp: DRONES.m.hp, max: 2, t: 0, cd: 0, flash: 0, h: 46 }); }
+    }
+    this.field(dt);
     for (const e of this.enemies) {
       if (e.dead) continue;
+      if (e.kind === 'm') { if (e.h > 1.2 && (e.h -= 46 * dt) <= 1.2) { e.h = 1.2; this.emit('thud', { s: e.s, u: e.u }); } }
+      if (e.kind === 'p') { const b = this.boss; e.t += dt; e.flash -= dt; const w = b.t * 1.6 + e.k * 2.094; e.s = b.s - 3; e.u = b.u + Math.cos(w) * 6; e.h = 3 + Math.sin(w) * 1.8; continue; }
+      if (e.kind === 'B') { this.warden(e, dt, f); continue; }
       track.scalar(e.s, f); e.t += dt; e.flash -= dt;
       const k = DRONES[e.kind], ds = e.s - p.s;
-      let v = (e.kind === 'B' ? .45 : k.speed) * st.speed;
+      let v = k.speed * st.speed;
+      if (e.kind === 'C') {
+        // The raider runs a little slower than you until you are on its tail, then matches you and drops mines.
+        if (ds < 55) v = p.v + (46 - ds) * 1.5; const want = track.line(e.s) + Math.sin(e.t * .9) * 4.5; e.u += clamp(this.du(want, e.u, f), -1, 1) * 9 * dt;
+        e.cd -= dt; if (ds < 70 && e.cd <= 0 && f.solid) { e.cd = 2.2 - this.stage.i * .05; this.mines.push({ s: e.s - 2, u: e.u, t: 0 }); this.emit('bolt'); }
+        e.h = f.solid ? 1.3 + f.lift : 5; if (e.s > track.length) { this.fail('away'); return; }
+      }
       if (e.kind === 'w') e.u = e.u0 + Math.sin(e.t * 2) * 7;
       if (e.kind === 'r') { if (ds < 200) { v = -34; e.u += clamp(this.du(p.u, e.u, f), -1, 1) * 5 * dt; } }
-      if (e.kind === 'g' && ds < 60 && (e.eng = (e.eng || 0) + dt) < 7 || e.kind === 'B' && ds < 58) {
-        v = p.v + ((e.kind === 'B' ? 46 : 44) - ds) * 1.6;
-        e.u += clamp(this.du(p.u, e.u, f), -1, 1) * (e.kind === 'B' ? 7 : 6) * dt;
-        if (e.kind === 'B') e.u += Math.cos(e.t * 1.3) * 14 * dt;
-        e.cd -= dt;
-        if (e.cd <= 0 && p.dead <= 0) {
-          e.cd = e.kind === 'B' ? 1.5 - this.stage.line * .15 : 1.7;
-          const n = e.kind === 'B' ? 3 : 1;
-          for (let i = 0; i < n; i++) this.bolts.push({ s: e.s - 2, u: e.u, uv: this.du(p.u, e.u, f) + (i - (n - 1) / 2) * 7.5, h: 1, t: 0 });
-          this.emit('bolt');
-        }
+      if (e.kind === 'g' && ds < 60 && (e.eng = (e.eng || 0) + dt) < 7) {
+        v = p.v + (44 - ds) * 1.6; e.u += clamp(this.du(p.u, e.u, f), -1, 1) * 6 * dt; e.cd -= dt;
+        if (e.cd <= 0 && p.dead <= 0) { e.cd = 1.7; this.volley(e, 1, f); }
       }
       e.s += v * dt;
-      if (!f.round) e.u = clamp(e.u, -f.half + 2, f.half - 2); else e.u = wrap(e.u, FULL);
+      if (!f.round) e.u = clamp(e.u, -f.half + 2, f.half - 2); else e.u = wrap(e.u, f.half);
+      if (f.med > 1 && Math.abs(e.u) < f.med + 2) e.u += (e.u < 0 ? -1 : 1) * 30 * dt;
       if (Math.abs(e.s - p.s) < 2.8 && Math.abs(this.du(p.u, e.u, f)) < k.size + .9 && Math.abs(p.h - e.h + 1.2) < 2.6 && p.inv <= 0 && p.dead <= 0) { this.damage(e, 6); this.hurt(); }
-      if (e.s < p.s - 25 || e.s > p.s + 520) e.gone = true;
+      if (e.kind !== 'C' && (e.s < p.s - 25 || e.s > p.s + 520)) e.gone = true;
     }
     for (const b of this.shots) {
       const s0 = b.s; b.s += (p.v + (b.tgt ? 120 : 230)) * dt; b.life -= dt; track.scalar(b.s, f);
@@ -187,11 +250,12 @@ export class Race {
       for (const e of this.enemies) if (!e.dead && e.s > s0 - 2) { const d = Math.abs(this.du(e.u, aim(b), f)); if (d < bd && e.s < b.s + 90) { bd = d; best = e; } }
       if (b.tgt) { if (b.tgt.dead || b.tgt.gone) b.tgt = null; else best = b.tgt; }
       if (b.uv) b.u += b.uv * dt;
-      if (best) b.u += clamp(this.du(best.u, aim(b), f), -1, 1) * (b.tgt ? 75 : b.uv ? 0 : 26) * dt;
+      if (best && best.type !== 1) b.u += clamp(this.du(best.u, aim(b), f), -1, 1) * (b.tgt ? 75 : b.uv ? 0 : 26) * dt;
       b.h += ((best ? best.h : 1) - b.h) * dt * 6;
       if (b.off) { const gap = q => b.off * Math.max(0, 1 - q / CONVERGE), was = gap(b.d); b.d += 230 * dt; b.u += gap(b.d) - was; }
-      if (f.round) b.u = wrap(b.u, FULL);
-      for (const e of this.enemies) if (!e.dead && e !== b.last && e.s > s0 - 2 && e.s < b.s + 2 && Math.abs(this.du(e.u, b.u, f)) < DRONES[e.kind].size + .5) { this.damage(e, b.dmg); b.last = e; if (!b.pierce) { b.life = 0; break; } }
+      if (f.round) b.u = wrap(b.u, f.half);
+      for (const r of this.rivals) if (b.life > 0 && r.s > s0 - 2 && r.s < b.s + 2 && Math.abs(this.du(r.u, b.u, f)) < 2.4) { r.stun = Math.min(1.6, r.stun + b.dmg * .5); r.flash = .1; b.life = 0; this.emit('hit', { s: r.s, u: r.u }); }
+      if (b.life > 0) for (const e of this.enemies) if (!e.dead && e !== b.last && e.s > s0 - 2 && e.s < b.s + 2 && Math.abs(this.du(e.u, b.u, f)) < DRONES[e.kind].size + .5) { this.damage(e, b.dmg, b.u); b.last = e; if (!b.pierce) { b.life = 0; break; } }
       if (b.life > 0) for (const o of this.shutters) if (o.hp > 0 && o.s > s0 && o.s <= b.s && Math.abs(this.du(o.u, b.u, f)) < 4) {
         o.hp -= b.dmg; b.life = 0; o.flash = this.clock;
         if (o.hp <= 0) { this.emit('boom', { s: o.s, u: o.u, big: 0 }); } else this.emit('hit', { s: o.s, u: o.u }); break;
@@ -200,17 +264,66 @@ export class Race {
     }
     for (const b of this.bolts) {
       b.t += dt; b.s += (p.v - 46) * dt; b.u += b.uv * dt * .95; track.scalar(b.s, f);
-      if (f.round) b.u = wrap(b.u, FULL);
+      if (f.round) b.u = wrap(b.u, f.half);
       if (Math.abs(b.s - p.s) < 1.8 && Math.abs(this.du(p.u, b.u, f)) < 1.7 && p.h < 2.4 && p.dead <= 0) { b.t = 9; this.hurt(); }
       if (b.s < p.s - 12 || b.t > 4) b.gone = true;
     }
     this.enemies = this.enemies.filter(e => !e.dead && !e.gone);
     this.shots = this.shots.filter(b => b.life > 0); this.bolts = this.bolts.filter(b => !b.gone);
+    for (const m of this.mines) { m.t += dt; m.s += Math.max(0, p.v - 36) * dt; }      // they skid along, so there is time to steer
+    if (this.mines.length) this.mines = this.mines.filter(m => !m.gone && m.s > p.s - 12);
+  }
+  volley(e, n, f, gap = 7.5) { const { p } = this; for (let i = 0; i < n; i++) this.bolts.push({ s: e.s - 2, u: e.u, uv: this.du(p.u, e.u, f) + (i - (n - 1) / 2) * gap, h: 1, t: 0 }); this.emit('bolt'); }
+
+  // The four Wardens. Each holds station ahead, and each is hurt in a different way (see guard).
+  warden(e, dt, f) {
+    const { p } = this, ds = e.s - p.s, near = ds < 62; e.t += dt; e.flash -= dt; let v = .45 * this.st.speed;
+    if (near) {
+      v = p.v + (46 - ds) * 1.6; e.eng = (e.eng || 0) + dt; e.cd -= dt; e.open -= dt;
+      e.u += (clamp(this.du(p.u, e.u, f), -1, 1) * 7 + Math.cos(e.t * 1.3) * (e.type === 1 ? 7 : 12)) * dt;
+      const live = p.dead <= 0;
+      if (e.type === 0) {                 // Rime: opens its eye, fires three, then shuts
+        if (e.cd < .7 && !e.aim) { e.aim = true; e.open = 1.7; } if (e.cd <= 0) { e.cd = 2.3; e.aim = false; if (live) this.volley(e, 3, f); }
+      } else if (e.type === 1) {          // Slag: lays burning slag, vents swap sides
+        if ((e.swap = (e.swap ?? 2.6) - dt) <= 0) { e.swap = 2.6; e.side = -e.side; } e.open = 1;
+        if (e.cd <= 0) { e.cd = 1.7; if (live && f.solid) { for (const d of [-6.5, 6.5]) this.mines.push({ s: e.s - 2, u: f.round ? wrap(e.u + d, f.half) : clamp(e.u + d, 2 - f.half, f.half - 2), t: 0 }); this.emit('bolt'); } }
+      } else if (e.type === 2) {          // Polyp: three pods shield it, and it grows them back
+        const pods = this.enemies.filter(o => o.kind === 'p' && !o.dead).length;
+        if (!pods && (e.grow = (e.grow ?? 0) - dt) <= 0) { e.grow = 6.5; for (let k = 0; k < 3; k++) this.enemies.push({ kind: 'p', k, s: e.s, u: e.u, hp: DRONES.p.hp, max: 5, t: 0, cd: 0, flash: 0, h: 2 }); }
+        e.open = pods ? 0 : 1; if (e.cd <= 0) { e.cd = 1.8; if (live) this.volley(e, pods ? 3 : 2, f, 8); }
+      } else {                            // Crown: core opens while the beam charges, then the beam sweeps the road
+        const b = this.beam;
+        if (!b && e.cd <= 0) { this.beam = { t: 0, dir: this.rand() < .5 ? -1 : 1, u: e.u }; e.open = 1.9; this.emit('charge'); }
+        if (b) {
+          b.t += dt; b.on = b.t > 1.5; if (b.on && !b.shot) { b.shot = true; this.emit('beam'); }
+          b.u = e.u + b.dir * (b.on ? -9 + (b.t - 1.5) * 11 : -9); if (f.round) b.u = wrap(b.u, f.half);
+          if (b.on && live && p.h < 3 && Math.abs(this.du(p.u, b.u, f)) < 1.5) this.hurt();
+          if (b.t > 3.1) { this.beam = null; e.cd = 1.7; if (live) this.volley(e, 3, f, 9); }
+        }
+      }
+    }
+    e.s += v * dt; if (f.round) e.u = wrap(e.u, f.half); else e.u = clamp(e.u, 4 - f.half, f.half - 4);
+    if (Math.abs(ds) < 3.4 && Math.abs(this.du(p.u, e.u, f)) < 4.4 && p.inv <= 0 && p.dead <= 0) this.hurt();
+  }
+
+  // Rival ships: each keeps its own pace, bends a little toward yours, and can be shot or bumped.
+  field(dt) {
+    const { p, track } = this, f = this.rf ||= {};
+    for (const r of this.rivals) {
+      track.scalar(r.s, f); r.stun = Math.max(0, r.stun - dt); r.bump = Math.max(0, r.bump - dt); r.flash = (r.flash || 0) - dt;
+      const pull = 1 + clamp((p.s - r.s) / 1800, -.05, .05), want = r.pace * pull * (r.stun > 0 ? .62 : 1); r.v += (want - r.v) * dt * (r.stun > 0 ? 3 : .9);
+      r.s = Math.min(r.s + r.v * dt, track.total - 40);
+      const k = f.med > .3 || track.fork(r.s), c = k && f.med > .3 ? track.lane(f, r.side) : track.line(r.s) + r.off * (track.holes.some(h => r.s > h.a - 60 && r.s < h.b) ? .2 : 1);
+      r.u += clamp(this.du(c, r.u, f) * 2, -11, 11) * dt; if (f.round) r.u = wrap(r.u, f.half); else r.u = clamp(r.u, 2 - f.half, f.half - 2);
+      if (!f.solid) { r.gap = (r.gap || 0) + dt; r.h = 4.5 + Math.sin(Math.min(3.1, r.gap * 3)) * 3; } else { r.gap = 0; r.h += (f.lift - r.h) * Math.min(1, dt * 9); }
+      const d = this.du(p.u, r.u, f); if (Math.abs(r.s - p.s) < 3.6 && Math.abs(d) < 2.8 && Math.abs(p.h - r.h) < 2 && r.bump <= 0 && p.dead <= 0) { const sg = d < 0 ? -1 : 1; p.uv += sg * 15; r.u -= sg * 1.4; r.bump = .5; if (r.s > p.s) p.v *= .9; else r.v *= .85; this.emit('bump'); }
+    }
   }
 
   result() {
-    const won = this.state === 'done', left = this.time / this.limit;
-    return { won, time: this.clock, left: this.time, stars: this.gotStars, total: this.stars.length, bonus: this.bonus, kills: this.kills, medal: !won ? 0 : left >= .25 ? 3 : left >= .13 ? 2 : 1 };
+    const won = this.state === 'done', left = this.time / this.limit, share = this.gotStars / Math.max(1, this.stars.length), knocks = this.hits + this.falls;
+    const m = { race: left >= .2 ? 3 : left >= .1 ? 2 : 1, stars: share >= .72 ? 3 : share >= .62 ? 2 : 1, rivals: 4 - (this.placed || 3), chase: this.caught < .5 ? 3 : this.caught < .75 ? 2 : 1, survive: knocks <= 1 ? 3 : knocks <= 2 ? 2 : 1, boss: knocks <= 2 ? 3 : knocks <= 5 ? 2 : 1 }[this.goal];
+    return { won, goal: this.goal, why: this.why, time: this.clock, left: this.time, stars: this.gotStars, total: this.stars.length, combo: this.score - this.gotStars, best: this.best, need: this.need, place: this.placed, bonus: this.bonus, kills: this.kills, hits: this.hits, medal: won ? m : 0 };
   }
 }
 
@@ -218,8 +331,11 @@ export class Race {
 export function autopilot(race, skill = 1) {
   const { p, track } = race, f = track.scalar(p.s + 25, race._b || (race._b = {}));
   let target = idealU(f, p.v), bestS = 1e9;
-  for (const o of track.pads) if (o.s > p.s + 8 && o.s < p.s + 130 && o.s < bestS) { target = o.u; bestS = o.s; }
-  if (bestS > p.s + 90) for (const o of race.stars) if (!o.got && o.s > p.s + 6 && o.s < p.s + 60) { target = o.u; break; }
+  // In a fork, pick a lane before it splits and hold it.
+  const k = track.forks.find(k => p.s > k.a - 90 && p.s < k.b - 40), side = k ? (race.lane === 'risk' ? k.side : -k.side) : 0;
+  for (const o of track.pads) if (!(k && o.u * side < 0) && o.s > p.s + 8 && o.s < p.s + 130 && o.s < bestS) { target = o.u; bestS = o.s; }
+  if (bestS > p.s + 90) for (const o of race.stars) if (!(k && o.u * side < 0) && !o.got && o.s > p.s + 6 && o.s < p.s + 60) { target = o.u; break; }
+  if (k && target * side < f.med + 2) target = track.lane(f, side);
   let fire = false;
   const dodge = (o, w) => { const d = race.du(target, o.u, f); if (Math.abs(d) < w) target = o.u + (race.du(p.u, o.u, f) >= 0 ? w : -w); };
   for (const o of race.shutters) if (o.hp > 0 && o.s > p.s && o.s < p.s + 110) { fire = true; if (o.s < p.s + 80) dodge(o, 6); }
@@ -228,8 +344,14 @@ export function autopilot(race, skill = 1) {
   for (const o of track.rotors) if (o.s > p.s && o.s < p.s + 130) {
     const t = (o.s - p.s) / Math.max(30, p.v), seg = 6.2832 / o.n;
     const mid = (o.ph + o.spd * (race.clock + t) + o.arc + (seg - o.arc) / 2) * R;
-    let b = null; for (let i = 0; i < o.n; i++) { const u = wrap(mid + i * seg * R, FULL); if (b === null || Math.abs(race.du(u, p.u, f)) < Math.abs(race.du(b, p.u, f))) b = u; } target = b; break;
+    let b = null; for (let i = 0; i < o.n; i++) { const u = wrap(mid + i * seg * R, f.half); if (b === null || Math.abs(race.du(u, p.u, f)) < Math.abs(race.du(b, p.u, f))) b = u; } target = b; break;
   }
+  for (const r of race.rivals) if (r.s > p.s && r.s < p.s + 110) { fire = true; if (r.s < p.s + 16) dodge(r, 4); }
+  for (const m of race.mines) if (m.s > p.s && m.s < p.s + 45) dodge(m, 4);
+  const w = race.boss; if (w && !w.dead && race.bolts.length === 0) { fire = true; if (w.type === 1) target = w.u + w.side * 3.1; }
+  if (race.beam && race.du(p.u, race.beam.u, f) * race.beam.dir > -1) target = race.beam.u - race.beam.dir * 5;
+  for (const h of track.holes) if (h.b > p.s && h.a < p.s + 85 && target * h.side > -3) target = -h.side * 5;
+  if (k && f.med > 0) target = side * clamp(target * side, f.med + 2, f.half - 1.5);
   const e = race.du(target, p.u, f);
   return { steer: clamp((e * .28 - p.uv * .045) * (.6 + .4 * skill), -1, 1), fire, pulse: p.pulse >= 1 && race.enemies.length > 1 };
 }

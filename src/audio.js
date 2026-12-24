@@ -45,6 +45,15 @@ export class Sound {
       case 'pulse': this.tone(70, 900, .5, 'sawtooth', .2); this.hiss(.9, 6000, .4); break;
       case 'hurt': this.hiss(.3, 1400, .6); this.tone(200, 60, .3, 'square', .2); break;
       case 'wreck': case 'fall': this.tone(420, 40, .9, 'sawtooth', .2); break;
+      case 'crack': this.hiss(.35, 900, .7); this.tone(90, 40, .3, 'square', .16); break;
+      case 'thud': this.tone(110, 28, .3, 'sine', .6); this.hiss(.25, 900, .4); break;
+      case 'charge': this.tone(120, 1400, 1.4, 'sawtooth', .09); break;
+      case 'beam': this.tone(900, 240, 1.5, 'sawtooth', .13); this.hiss(1.4, 3000, .25); break;
+      case 'bump': this.tone(210, 90, .12, 'square', .2); break;
+      case 'chain': [0, 5, 12].forEach((k, i) => this.tone(660 * 2 ** ((k + e.n) / 12), 660 * 2 ** ((k + e.n) / 12), .14, 'square', .09, n + i * .05)); break;
+      case 'drop': this.tone(420, 200, .2, 'triangle', .2); break;
+      case 'mend': this.tone(520, 1040, .3, 'triangle', .3); break;
+      case 'fork': this.tone(700, 700, .1, 'triangle', .25); this.tone(930, 930, .14, 'triangle', .25, n + .12); break;
       case 'warn': for (let i = 0; i < 4; i++) this.tone(i % 2 ? 392 : 523, i % 2 ? 392 : 523, .22, 'square', .12, n + i * .24); break;
       case 'tick': this.tone(440, 440, .14, 'triangle', .35); break;
       case 'low': this.tone(880, 880, .08, 'square', .12); break;

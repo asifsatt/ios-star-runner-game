@@ -1,6 +1,6 @@
 // Three.js view of a race, plus the hangar turntable.
 import * as THREE from 'three';
-import { STEP, R, FULL, ROAD, wrap, rng } from './track.js';
+import { STEP, R, ROAD, LAP, wrap, rng } from './track.js';
 import { CONVERGE } from './sim.js';
 import { buildCraft, buildDrone, flare, dotTexture } from './models.js';
 
@@ -8,35 +8,40 @@ const V = () => new THREE.Vector3(), C = h => new THREE.Color(h);
 const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
 
 const TRACK_VS = `
-attribute vec4 a; varying vec4 vA; varying vec3 vW; varying float vD;
-void main(){ vA=a; vW=position; vec4 m=modelViewMatrix*vec4(position,1.); vD=-m.z; gl_Position=projectionMatrix*m; }`;
+attribute vec4 a; attribute vec2 b; varying vec2 vB; varying vec4 vA; varying vec3 vW; varying float vD;
+void main(){ vA=a; vB=b; vW=position; vec4 m=modelViewMatrix*vec4(position,1.); vD=-m.z; gl_Position=projectionMatrix*m; }`;
 const SIDES = 16, FACET = 12;            // facets round the bore, and facet length along it
 const TRACK_FS = `
-precision highp float; varying vec4 vA; varying vec3 vW; varying float vD;
-uniform float time,player; uniform int style; uniform vec3 base,panel,light,fog;
+precision highp float; varying vec4 vA; varying vec3 vW; varying float vD; varying vec2 vB;
+uniform float time,player,murk,ice; uniform int style; uniform vec3 base,panel,light,fog;
 float h2(vec2 p){ p=fract(p*vec2(.1031,.1030)); p+=dot(p,p.yx+33.33); return fract((p.x+p.y)*p.x*1.7+p.y); }
 void main(){
   // One solid colour per facet. No textures and no gradients.
   // Facets 6 to 9 are the flat road, 6 more climb each wall.
   float au=abs(vA.x), rd=${ROAD.toFixed(3)}, q0=au<rd?au/rd*2.:2.+(au-rd)/max(vA.w-rd,.01)*6.;
-  float side=vA.x<0.?7.-floor(min(q0,7.999)):8.+floor(min(q0,7.999)), row=floor(vA.y/${FACET}.+.001), curl=vA.z;
+  float side=vA.x<0.?7.-floor(min(q0,7.999)):8.+floor(min(q0,7.999)), row=mod(floor(vA.y/${FACET}.+.001),${LAP / FACET}.), curl=vA.z;
   float t=h2(vec2(side,row));
   // Broad two-tone hoops, each facet darker the higher it sits. The Crown Line is black glass with lit seams.
   float up=abs(side-7.5)/7.5, hoop=mod(floor(row/(style==1?3.:2.)),2.);
   vec3 col=mix(panel,light,hoop); col=mix(col,base,clamp(up*.95-.12+.07*mod(side,2.),0.,.88));
   if(style==3){ float fu=fract(max(q0,2.)), fv=fract(vA.y/24.), w=.03+vD*.00035;
     col=mix(base,panel,t); col=mix(col,light*(1.-.45*up),max(step(min(fu,1.-fu),w*.8),step(min(fv,1.-fv),w*.55))); }
+  // Glass bores are only a frame: the panes are a separate see-through layer.
+  if(vB.y>.5&&au>rd+.02){ float fu=fract(max(q0,2.)), fv=fract(vA.y/12.), w=.05+vD*.0006; if(min(fu,1.-fu)>w&&min(fv,1.-fv)>w*.7) discard; col=light*.9+.1; }
   // Asphalt: the road through a bore, and the whole of an open deck.
   float road=max(step(au,rd-.001),step(curl,.9));
   vec3 tar=mix(vec3(.018),vec3(.055),mod(row,2.))+.03*step(.8,t);
-  tar=mix(tar,vec3(.42),step(abs(au-.0),.16)*step(.5,fract(vA.y/24.)));           // centre dashes
-  tar=mix(tar,vec3(.3),step(abs(au-rd+.32),.13));                                 // road edge lines
+  tar=mix(tar,vec3(.16,.25,.32)+.07*mod(row,2.)+.1*step(.8,t),ice);
+  float mid=vB.x>.4?(vB.x+vA.w)*.5:0.;
+  tar=mix(tar,vec3(.42),step(abs(au-mid),.16)*step(.5,fract(vA.y/24.)));           // centre dashes
+  tar=mix(tar,vec3(.3),step(abs(au-rd+.32),.13)*step(vB.x,.4));                                 // road edge lines
+  if(murk>.0001&&vB.y<.5) col*=.4;
   col=mix(col,tar,road);
-  if(curl<.9&&vA.w-au<1.1) col=mix(light,vec3(.03),mod(row,2.));                  // kerbs
+  if(curl<.9&&(vA.w-au<1.1||(vB.x>.4&&au-vB.x<.9))) col=mix(light,vec3(.03),mod(row,2.));                  // kerbs
   vec3 n=normalize(cross(dFdx(vW),dFdy(vW)));
   col*=.8+.3*dot(n,normalize(vec3(.45,.8,.35)));
   if(!gl_FrontFacing) col=base*(.45+.2*mod(side+row,2.));
-  float fg=1.-exp(-vD*vD*.0000075); fg=floor(fg*9.+.5)/9.; col=mix(col,fog,clamp(fg,0.,1.));
+  float fg=1.-exp(-vD*vD*murk); fg=floor(fg*9.+.5)/9.; col=mix(col,fog,clamp(fg,0.,1.));
   gl_FragColor=vec4(col,1.);
   #include <colorspace_fragment>
 }`;
@@ -94,13 +99,13 @@ export class View {
   }
   flame(m, k) { for (const j of m.userData.jets) { j.scale.set(1, k * (.8 + Math.random() * .35), 1); j.position.z = j.userData.z ?? (j.userData.z = j.position.z); } for (const f of m.userData.eng) f.material.opacity = Math.min(1, .5 + k * .35); }
 
-  load(race, craft, up) {
+  load(race, craft, up, ghost) {
     this.free(); this.race = race; const st = race.stage, tr = race.track, p = st.pal;
-    const sc = this.scene = new THREE.Scene(); sc.fog = new THREE.FogExp2(p.fog, .0027); this.style = st.line;
+    const sc = this.scene = new THREE.Scene(); sc.fog = new THREE.FogExp2(race.twist === 'dark' ? '#020306' : p.fog, race.twist === 'dark' ? .02 : .0027); const dark = race.twist === 'dark', dim = h => C(h).multiplyScalar(dark ? .12 : 1); this.style = st.line;
     sc.add(new THREE.HemisphereLight('#ffffff', '#5a5f66', 2.2)); const dl = new THREE.DirectionalLight('#fff', 1.8); dl.position.set(.4, 1, .5); sc.add(dl);
-    this.u = { time: { value: 0 }, player: { value: 0 }, style: { value: st.line }, base: { value: C(p.base) }, panel: { value: C(p.panel) }, light: { value: C(p.light) }, fog: { value: C(p.fog) } };
+    this.u = { time: { value: 0 }, player: { value: 0 }, style: { value: st.line }, base: { value: C(p.base) }, panel: { value: C(p.panel) }, light: { value: C(p.light) }, fog: { value: C(dark ? '#020306' : p.fog) }, murk: { value: dark ? .0004 : .0000075 }, ice: { value: race.twist === 'ice' ? 1 : 0 } };
     this.trackMesh(sc, tr);
-    this.sky = new THREE.Mesh(new THREE.SphereGeometry(1200, 24, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: { lo: { value: C(p.skyLo) }, hi: { value: C(p.skyHi) }, glow: { value: C(p.glow) }, time: this.u.time, style: this.u.style }, vertexShader: 'varying vec3 vP; void main(){ vP=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: SKY_FS }));
+    this.sky = new THREE.Mesh(new THREE.SphereGeometry(1200, 24, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: { lo: { value: dim(p.skyLo) }, hi: { value: dim(p.skyHi) }, glow: { value: dim(p.glow) }, time: this.u.time, style: this.u.style }, vertexShader: 'varying vec3 vP; void main(){ vP=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: SKY_FS }));
     this.sky.renderOrder = -1; sc.add(this.sky);
     this.scenery(sc, tr, st, p); this.decals(sc, tr, race); this.hazards(sc, tr, race, p);
 
@@ -118,6 +123,11 @@ export class View {
     this.bolts = inst(new THREE.OctahedronGeometry(.75), new THREE.MeshBasicMaterial({ color: '#ff2f55', fog: false }), 40);
     this.halo = inst(new THREE.OctahedronGeometry(1.2), add('#ff2f55', .4), 40);
     this.bits = inst(new THREE.TetrahedronGeometry(.34), new THREE.MeshBasicMaterial({ color: '#fff' }), 260); this.bits.setColorAt(0, C('#fff')); this.parts = [];
+    this.mines = inst(new THREE.CylinderGeometry(1.7, 2.2, .5, 6), new THREE.MeshBasicMaterial({ color: '#ff5a1f', fog: false }), 30);
+    this.marks = inst(new THREE.RingGeometry(1.9, 2.7, 8).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ff2f55', fog: false, side: THREE.DoubleSide }), 12);
+    this.ray = inst(beam(.5), new THREE.MeshBasicMaterial({ color: '#ff4fd8', transparent: true, opacity: .85, fog: false, depthWrite: false }), 16);
+    this.pack = race.rivals.map((r, i) => { const m = paint(buildCraft(['finch', 'kestrel', 'manta', 'kestrel', 'finch'][i]), ['#2f7bff', '#ffb52e', '#35c46a', '#b04cff', '#e8ecef'][i]); sc.add(m); return m; });
+    this.ghost = null; if (ghost) { this.ghost = buildCraft(craft); const gm = new THREE.MeshBasicMaterial({ color: '#a8f0ff', transparent: true, opacity: .26, depthWrite: false, fog: false }); this.ghost.traverse(o => { if (o.isSprite) o.visible = false; else if (o.isMesh) o.material = gm; }); this.ghost.visible = false; sc.add(this.ghost); this.trail = ghost; }
     this.streak = inst(new THREE.BoxGeometry(.05, .05, 1), add(p.light, .5), 60);
     this.lines = Array.from({ length: 60 }, () => ({ s: Math.random() * 120, u: 0, h: 0, z: 1 }));
     this.camU = 0; this.camH = 0; this.roll = 0; this.r.compile(sc, this.cam);
@@ -128,21 +138,33 @@ export class View {
 
   trackMesh(sc, tr) {
     const mat = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: this.u, vertexShader: TRACK_VS, fragmentShader: TRACK_FS }), W = SIDES, ROWS = 21, F = FACET / STEP, p = V();
+    const sheet = new THREE.MeshBasicMaterial({ color: tr.stage.pal.light, transparent: true, opacity: .13, side: THREE.DoubleSide, depthWrite: false });
+    const holed = (a, b, w) => tr.holes.some(h => a * STEP >= h.a && b * STEP <= h.b && (h.side > 0 ? w >= 8 : w < 8));
     this.chunks = []; this.rows = []; this.verts = new Map();
     for (let c = 0; c < tr.n - 1; c += ROWS) {
       // One row per facet, plus extra rows where a ramp or gap needs an exact edge.
-      const end = Math.min(c + ROWS, tr.n - 1), at = [], pos = [], idx = [], rows = [];
+      const end = Math.min(c + ROWS, tr.n - 1), at = [], pos = [], idx = [], rows = [], bt = [], pane = [];
       for (let i = c; i <= end; i++) if (i === c || i === end || i % F === 0 || tr.lift[i] > 0 || tr.solid[i] !== tr.solid[i - 1] || tr.solid[i] !== tr.solid[i + 1]) rows.push(i);
       for (const i of rows) if (i !== this.rows.at(-1)) this.rows.push(i);
       rows.forEach((i, r) => {
         for (let w = 0; w <= W; w++) {
-          const m = Math.abs(w - 8), u = Math.sign(w - 8) * (m <= 2 ? m / 2 * ROAD : ROAD + (m - 2) / 6 * (tr.half[i] - ROAD)), o = r * (W + 1) + w; tr.place(i * STEP, u, tr.solid[i] ? tr.lift[i] : 0, p); pos.push(p.x, p.y, p.z); at.push(u, i * STEP, tr.curl[i], tr.half[i]);
-          if (r < rows.length - 1 && w < W && tr.solid[i] && tr.solid[rows[r + 1]]) { const b = o + W + 1; idx.push(o, o + 1, b, o + 1, b + 1, b); }
+          const u = tr.col(i, w), nx = rows[r + 1], o = r * (W + 1) + w; tr.place(i * STEP, u, tr.solid[i] ? tr.lift[i] : 0, p); pos.push(p.x, p.y, p.z); at.push(u, i * STEP, tr.curl[i], tr.half[i]); bt.push(tr.med[i], tr.glass[i]);
+          if (nx !== undefined && ((w === 7 || w === 8) && Math.max(tr.med[i], tr.med[nx]) > .25 || holed(i, nx, w))) continue;
+          if (r < rows.length - 1 && w < W && tr.solid[i] && tr.solid[rows[r + 1]]) { const b = o + W + 1; idx.push(o, o + 1, b, o + 1, b + 1, b); if (tr.glass[i] && tr.glass[nx] && (w < 6 || w > 9)) pane.push(o, o + 1, b, o + 1, b + 1, b); }
         }
       });
       if (!idx.length) continue;
-      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('a', new THREE.Float32BufferAttribute(at, 4)); g.setIndex(idx); g.computeBoundingSphere();
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('a', new THREE.Float32BufferAttribute(at, 4)); g.setAttribute('b', new THREE.Float32BufferAttribute(bt, 2)); g.setIndex(idx); g.computeBoundingSphere();
       const m = new THREE.Mesh(g, mat); m.userData.s = c * STEP; sc.add(m); this.chunks.push(m);
+      if (pane.length) { const q = new THREE.BufferGeometry(); q.setAttribute('position', g.attributes.position); q.setIndex(pane); q.computeBoundingSphere(); const x = new THREE.Mesh(q, sheet); x.renderOrder = 1; m.add(x); }
+    }
+    // Loose bridge panels: the same corners as the hole they cover, so they fit exactly until they drop.
+    this.slabs = [];
+    const plate = ['#b5622a', '#4a3a34'].map(c => new THREE.MeshStandardMaterial({ color: c, flatShading: true, side: THREE.DoubleSide, roughness: .9 }));
+    for (const h of tr.holes) for (let j = 0, i = h.a / STEP; i < h.b / STEP; i += F, j++) for (let w = h.side > 0 ? 8 : 0, k = 0; k < 8; k += 2, w += 2) {
+      const P = []; for (const [r, c] of [[i, w], [i, w + 1], [i, w + 2], [i + F, w], [i + F, w + 1], [i + F, w + 2]]) { tr.place(r * STEP, tr.col(r, c), 0, p); P.push(p.clone()); }
+      const mid = P[1].clone().add(P[4]).multiplyScalar(.5), g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P.flatMap(q => [q.x - mid.x, q.y - mid.y, q.z - mid.z]), 3)); g.setIndex([0, 1, 3, 1, 4, 3, 1, 2, 4, 2, 5, 4]); g.computeVertexNormals();
+      const m = new THREE.Mesh(g, plate[(j + k / 2) % 2]); m.position.copy(mid); m.userData = { h, mid, late: j * .07 + (k % 4) * .03, s: i * STEP, tilt: (k % 4 ? 1 : -1) * (1 + j * .4) }; sc.add(m); this.slabs.push(m);
     }
   }
 
@@ -176,8 +198,26 @@ export class View {
     m.frustumCulled = false; sc.add(m);
   }
 
+  // Forks: a striped nose where the deck splits, a signpost over each lane, hoops on the clear lane and piers under the climbing one.
+  splits(sc, tr, st, p) {
+    if (!tr.forks.length) return; const star = C(st.star), P = V(), n = V(), r = V(), f = V(), M4 = new THREE.Matrix4(), f0 = {};
+    const grey = new THREE.MeshStandardMaterial({ color: '#8b9299', flatShading: true, roughness: .8 }), gem = new THREE.MeshBasicMaterial({ color: star, fog: false }), hot = new THREE.MeshBasicMaterial({ color: '#ffd21f', fog: false }), dark = new THREE.MeshStandardMaterial({ color: '#3b4046', flatShading: true });
+    const put = (geo, mat, s, u, h, turn = 0) => { const m = new THREE.Mesh(geo, mat); tr.place(s, u, h, P, n, r, f); m.position.copy(P); f.crossVectors(n, r); m.quaternion.setFromRotationMatrix(M4.makeBasis(r.clone().negate(), n, f)); m.rotateZ(turn); sc.add(m); return m; };
+    const shape = new THREE.Shape(); for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5, q = i % 2 ? .95 : 2.2; shape[i ? 'lineTo' : 'moveTo'](Math.sin(a) * q, Math.cos(a) * q); }
+    const starGeo = new THREE.ShapeGeometry(shape), board = new THREE.BoxGeometry(8, 5.4, .4), bar = new THREE.BoxGeometry(5, 1, .5), post = new THREE.BoxGeometry(.5, 40, .5), arch = new THREE.TorusGeometry(8.6, .28, 4, 9, Math.PI);
+    gem.side = hot.side = THREE.DoubleSide;
+    for (const k of tr.forks) {
+      const s = k.a + 66; tr.scalar(k.a + 78, f0); put(new THREE.OctahedronGeometry(1.7), hot, k.a + 72, 0, 1.6);
+      for (const sd of [-1, 1]) {
+        const risk = sd === k.side; tr.scalar(s, f0); const u = sd * 9; put(board, dark, s, u, 10.5); put(risk ? starGeo : bar, risk ? gem : grey, s - .6, u, 10.5);
+        for (const x of [-4, 4]) put(new THREE.BoxGeometry(.35, 9, .35), grey, s, u + x, 4.6);
+      }
+      for (let q = k.a + 110; q < k.b - 100; q += 24) { tr.scalar(q, f0); put(arch, grey, q, tr.lane(f0, -k.side), 0); for (const x of [-4, 4]) put(post, dark, q, tr.lane(f0, k.side) + x, -20.4); }
+    }
+  }
+
   scenery(sc, tr, st, p) {
-    this.bridges(sc, tr, st);
+    this.bridges(sc, tr, st); this.splits(sc, tr, st, p);
     const rand = rng(31 * (st.i + 3)), geo = [new THREE.ConeGeometry(1, 2, 5, 1), new THREE.CylinderGeometry(.7, 1, 2, 5), new THREE.CylinderGeometry(.95, .45, 2, 6), new THREE.CylinderGeometry(.35, 1, 2, 4)][st.line];
     const N = 420, m = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ color: '#ffffff', flatShading: true, roughness: .8 }), N), M4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), pt = V(), rk = C(p.rock), bs = C(p.base), col = new THREE.Color(); let k = 0;
     const cs = []; for (let i = 0; i < tr.n; i += 5) cs.push([tr.P[i * 3], tr.P[i * 3 + 1], tr.P[i * 3 + 2]]);
@@ -192,8 +232,8 @@ export class View {
     // Collars where a bore opens or closes.
     const col2 = new THREE.MeshStandardMaterial({ color: p.panel, roughness: .5, flatShading: true }), lamp = new THREE.MeshBasicMaterial({ color: p.light });
     for (let i = 2; i < tr.n - 1; i++) if ((tr.curl[i] > .97) !== (tr.curl[i - 1] > .97)) {
-      const g = new THREE.Group(); g.add(new THREE.Mesh(new THREE.TorusGeometry(R + .9, .9, 4, SIDES), col2), new THREE.Mesh(new THREE.TorusGeometry(R + 1.7, .2, 4, SIDES), lamp));
-      const f = V(); tr.place(i * STEP, 0, tr.axis(i * STEP), g.position, null, null, f); g.lookAt(g.position.clone().add(f)); sc.add(g);
+      const g = new THREE.Group(), z = 1 / tr.kk[i], box = tr.sq[i] > .5, sd = box ? 4 : SIDES, big = box ? z * 1.414 + 1 : z, a = new THREE.Mesh(new THREE.TorusGeometry(big + .9, .9, 4, sd), col2), b = new THREE.Mesh(new THREE.TorusGeometry(big + 1.7, .2, 4, sd), lamp); g.add(a, b); if (box) a.rotation.z = b.rotation.z = Math.PI / 4;
+      const f = V(), n = V(), r = V(); tr.place(i * STEP, 0, tr.axis(i * STEP), g.position, n, r, f); g.quaternion.setFromRotationMatrix(M4.makeBasis(r.negate(), n, f)); sc.add(g);
     }
     // Finish arch
     const g = new THREE.Group(), fm = new THREE.MeshBasicMaterial({ color: '#ff6a2b' }); for (let i = 0; i < 3; i++) { const t = new THREE.Mesh(new THREE.TorusGeometry(15, .8, 4, 12), i % 2 ? col2 : fm); t.position.z = i * 5; g.add(t); }
@@ -206,9 +246,10 @@ export class View {
   surf(tr, s, u, h, out) {
     const rows = this.rows, x = Math.max(0, Math.min(tr.n - 1.001, s / STEP)); let lo = 0, hi = rows.length - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (rows[m] <= x) lo = m; else hi = m; }
     const a = rows[lo], b = rows[hi], t = (x - a) / (b - a), half = tr.half[a] + (tr.half[b] - tr.half[a]) * t;
-    u = half > FULL / 2 - .01 ? wrap(u, FULL) : clamp(u, .05 - half, half - .05);
-    const au = Math.abs(u), q = au < ROAD ? au / ROAD * 2 : 2 + (au - ROAD) / (half - ROAD) * 6, c = 8 + Math.sign(u) * q, w = Math.min(15, Math.floor(c)), fx = c - w;
-    const at = (i, w) => { const k = i * 17 + w; let p = this.verts.get(k); if (!p) { const m = Math.abs(w - 8), v = Math.sign(w - 8) * (m <= 2 ? m / 2 * ROAD : ROAD + (m - 2) / 6 * (tr.half[i] - ROAD)); p = V(); tr.place(i * STEP, v, tr.solid[i] ? tr.lift[i] : 0, p); this.verts.set(k, p); } return p; };
+    u = tr.curl[a] > .97 && tr.curl[b] > .97 ? wrap(u, half) : clamp(u, .05 - half, half - .05);
+    const U = w => tr.col(a, w) * (1 - t) + tr.col(b, w) * t; let w = 0; while (w < 15 && U(w + 1) <= u) w++;
+    const fx = clamp((u - U(w)) / (U(w + 1) - U(w)), 0, 1);
+    const at = (i, w) => { const k = i * 17 + w; let p = this.verts.get(k); if (!p) { p = V(); tr.place(i * STEP, tr.col(i, w), tr.solid[i] ? tr.lift[i] : 0, p); this.verts.set(k, p); } return p; };
     const p01 = at(a, w + 1), p10 = at(b, w), o = fx + t <= 1 ? at(a, w) : at(b, w + 1), k = fx + t <= 1 ? [fx, t] : [1 - t, 1 - fx];
     const e1 = this.se1 ||= V(), e2 = this.se2 ||= V(), n = this.sn ||= V(), f = this.sf ||= V();
     e1.subVectors(p01, o); e2.subVectors(p10, o); out.copy(o).addScaledVector(e1, k[0]).addScaledVector(e2, k[1]);
@@ -229,7 +270,7 @@ export class View {
       o.i1 = I.length;
     }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(new THREE.BufferAttribute(new Uint32Array(I), 1));
-    const m = this.starMesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: race.stage.star, side: THREE.DoubleSide, fog: false, ...flush })); m.frustumCulled = false; sc.add(m);
+    this.starAll = g.index.array.slice(); const m = this.starMesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: race.stage.star, side: THREE.DoubleSide, fog: false, ...flush })); m.frustumCulled = false; sc.add(m);
     // Boost pads and kicker ramps follow the curve of the floor.
     const strip = (list, len, wid, rise, off, lift) => {
       const P = [], U = [], I = [], NX = lift ? 6 : 14, NZ = lift ? 4 : 12;
@@ -260,11 +301,14 @@ export class View {
   events(ev) {
     const { race } = this, tr = race.track, p = V(), n = V();
     for (const e of ev) {
+      if (e.t === 'lap') { const ix = this.starMesh.geometry.index; for (const o of race.stars) if (!o.got && o.s >= tr.arena.a) ix.array.set(this.starAll.subarray(o.i0, o.i1), o.i0); ix.clearUpdateRanges(); ix.needsUpdate = true; for (const l of this.lines) l.s -= LAP; this.parts = []; }
       if (e.t === 'star') { const o = race.stars.find(o => o.s === e.s && o.u === e.u), ix = this.starMesh.geometry.index; if (o) { ix.array.fill(0, o.i0, o.i1); ix.addUpdateRange(o.i0, o.i1 - o.i0); ix.needsUpdate = true; } this.burst(e.s, e.u, 5, race.stage.star, 7, .8); }
       if (e.t === 'boom') { this.burst(e.s, e.u, e.big === 2 ? 90 : e.big ? 22 : 16, e.big ? '#ffb03a' : '#ff6a2b', e.big === 2 ? 34 : 20, e.big === 2 ? 2.4 : 1.5); this.shake = Math.max(this.shake, e.big === 2 ? 1.4 : .35); const f = flare('#ffd9a0', e.big === 2 ? 34 : 13); tr.place(e.s, e.u, 1.4, f.position); f.userData.life = .3; this.scene.add(f); (this.flares ||= []).push(f); }
       if (e.t === 'hit') this.burst(e.s, e.u, 3, '#fff3c4', 12, .6);
       if (e.t === 'hurt') { this.shake = 1; this.burst(race.p.s + 3, race.p.u, 14, '#ff6a2b', 14, 1); }
       if (e.t === 'wreck') this.burst(race.p.s + 3, race.p.u, 50, '#ff6a2b', 24, 1.8);
+      if (e.t === 'thud') { this.burst(e.s, e.u, 14, '#b9a58c', 16, 1.3); this.shake = Math.max(this.shake, .4); }
+      if (e.t === 'crack') this.shake = Math.max(this.shake, .5);
       if (e.t === 'land') this.shake = Math.max(this.shake, .3);
       if (e.t === 'pulse') { this.pulseT = 0; this.shake = .6; }
     }
@@ -306,29 +350,37 @@ export class View {
     // Drones
     const seen = new Set();
     for (const e of race.enemies) {
-      let d = this.live.get(e); if (!d) { d = (this.pool[e.kind] ||= []).pop() || buildDrone(e.kind); d.scale.setScalar(e.kind === 'B' ? 1.5 : e.kind === 's' ? 2.1 : 1.9); this.live.set(e, d); this.scene.add(d); d.visible = true; } seen.add(e);
+      let d = this.live.get(e); if (!d) { d = (this.pool[e.kind] ||= []).pop() || (e.kind === 'C' ? raider() : buildDrone(e.kind, e.type)); d.scale.setScalar({ B: 1.9, s: 2.1, C: 1.5, m: 1.15, p: 1.5 }[e.kind] || 1.9); this.live.set(e, d); this.scene.add(d); d.visible = true; } seen.add(e);
       this.basis(tr, e.s, e.u, e.h + Math.sin(e.t * 3) * .2, a, m); d.position.copy(a); d.quaternion.setFromRotationMatrix(m);
+      if (d.userData.jets) this.flame(d, 1.5);
+      if (e.kind === 'B') { const w = d.userData.weak, on = e.type === 2 ? e.open > 0 : e.open > 0; w.position.x = e.type === 1 ? -e.side * 1.63 : 0; w.scale.setScalar(on ? 1 + .18 * Math.sin(this.t * 14) : .5); w.material.color.set(on ? '#8dff3a' : '#5a6068'); }
       const sp = d.userData.spin; if (sp) sp.rotation[d.userData.axis || 'z'] += dt * 3; for (const mt of d.userData.mats) mt.emissive.set(e.flash > 0 ? '#ffffff' : '#000000');
     }
     for (const [e, d] of this.live) if (!seen.has(e)) { this.scene.remove(d); this.pool[e.kind].push(d); this.live.delete(e); }
-    race.shutters.forEach((o, i) => { const s = this.shut[i]; s.visible = o.hp > 0 && o.s > p.s - 20 && o.s < p.s + 700; s.material.emissiveIntensity = race.clock - (o.flash || -1) < .08 ? 1.6 : .15; });
+    race.shutters.forEach((o, i) => { const s = this.shut[i]; s.visible = o.hp > 0 && o.s > p.s - 20 && o.s < p.s + 700; if (s.visible && o.sway) { this.basis(tr, o.s, o.u, 2, a, m); s.position.copy(a); s.quaternion.setFromRotationMatrix(m); } s.material.emissiveIntensity = race.clock - (o.flash || -1) < .08 ? 1.6 : .15; });
     tr.rotors.forEach((o, i) => { const g = this.rot[i]; g.visible = o.s > p.s - 20 && o.s < p.s + 700; g.userData.b.rotation.z = o.ph + o.spd * race.clock; });
 
     const put = (im, list, sc) => { let n = 0; for (const b of list) { if (n >= im.instanceMatrix.count) break; this.basis(tr, b.s, b.u, b.h, a, m); m.setPosition(a); if (sc) m.scale(tmp.e.setScalar(sc)); im.setMatrixAt(n++, m); } im.count = n; im.instanceMatrix.needsUpdate = true; };
+    put(this.mines, race.mines); put(this.marks, race.enemies.filter(e => e.kind === 'm' && e.h > 1.3).map(e => ({ s: e.s, u: e.u, h: .3 })));
+    // Rivals, the ghost of your best run, loose panels and the Crown Warden's beam.
+    race.rivals.forEach((r, i) => { const g = this.pack[i]; g.visible = r.s > p.s - 25 && r.s < p.s + 420; if (!g.visible) return; this.basis(tr, r.s, r.u, r.h + .95, a, m); g.position.copy(a); g.quaternion.setFromRotationMatrix(m); if (r.stun > 0) g.rotateZ(Math.sin(this.t * 24) * .3); this.flame(g, r.stun > 0 ? .2 : 1); });
+    if (this.ghost) { const L = this.trail, x = race.clock / .2, i = x | 0, A = L[i], B = L[i + 1]; this.ghost.visible = !!B && race.state === 'race' && A[0] > p.s - 12 && A[0] < p.s + 400 && Math.abs(A[0] - p.s) > 3; if (this.ghost.visible) { const t = x - i, h = tr.scalar(A[0], {}).half; this.basis(tr, A[0] + (B[0] - A[0]) * t, A[1] + wrap(B[1] - A[1], h) * t, A[2] + (B[2] - A[2]) * t + .95, a, m); this.ghost.position.copy(a); this.ghost.quaternion.setFromRotationMatrix(m); } }
+    for (const q of this.slabs) { const { h, mid, late, tilt } = q.userData, z = race.clock - (race.drop[h.a] ?? 1e9), y = z - .35 - late; q.visible = q.userData.s > p.s - 60 && q.userData.s < p.s + 700 && y < 3; if (!q.visible) continue; q.position.copy(mid); q.rotation.set(0, 0, 0); if (y > 0) { q.position.y -= 24 * y * y; q.rotation.set(y * tilt, 0, y * tilt * .7); } else if (z > 0) q.position.y += (Math.random() - .5) * .3; }
+    { const b = race.beam, e = race.boss; let n = 0; if (b && e && !e.dead) { const A = this.la ||= V(), B = this.lb ||= V(), D = this.ld ||= V(), W = this.lw ||= V(), Z = this.lz ||= V().set(0, 0, 1), w = b.on ? 1.7 + .4 * Math.sin(this.t * 40) : .2; for (; n < 14; n++) { const s = e.s - n * 5; this.basis(tr, s, b.u, 1.1, A, m); this.basis(tr, s - 5, b.u, 1.1, B, m); D.subVectors(A, B); const l = D.length(); q.setFromUnitVectors(Z, D.normalize()); m.compose(A.add(B).multiplyScalar(.5), q, W.set(w, w, l)); this.ray.setMatrixAt(n, m); } } this.ray.count = n; this.ray.instanceMatrix.needsUpdate = true; }
     this.lasers(race, tr, p); put(this.darts, race.shots.filter(b => b.tgt !== undefined)); put(this.bolts, race.bolts, .85 + .2 * Math.sin(this.t * 30)); put(this.halo, race.bolts, 1.1);
     // Speed streaks
     const fast = clamp((p.v - 50) / 90, 0, 1); let n = 0;
-    for (const l of this.lines) { if (l.s < p.s - 10 || l.s > p.s + 200) { l.s = p.s + 90 + Math.random() * 90; l.u = p.u + (Math.random() - .5) * 26; l.h = 1.5 + Math.random() * 5; l.z = 3 + Math.random() * 7; } this.basis(tr, l.s, l.u, l.h, a, m); m.setPosition(a); m.scale(tmp.e.set(1, 1, l.z * (.3 + fast * (p.boost > 0 ? 2.2 : 1)))); this.streak.setMatrixAt(n++, m); }
-    this.streak.count = fast > .1 ? n : 0; this.streak.material.opacity = .12 + fast * .35; this.streak.instanceMatrix.needsUpdate = true;
+    for (const l of this.lines) { l.u += (race.gust || 0) * dt * 1.6; if (l.s < p.s - 10 || l.s > p.s + 200) { l.s = p.s + 90 + Math.random() * 90; l.u = p.u + (Math.random() - .5) * 26; l.h = 1.5 + Math.random() * 5; l.z = 3 + Math.random() * 7; } this.basis(tr, l.s, l.u, l.h, a, m); m.setPosition(a); m.scale(tmp.e.set(1, 1, l.z * (.3 + fast * (p.boost > 0 ? 2.2 : 1)))); this.streak.setMatrixAt(n++, m); }
+    this.streak.count = fast > .1 ? n : 0; const blow = Math.abs(race.gust || 0) / 60; this.streak.material.opacity = .12 + fast * .35 + blow; this.streak.instanceMatrix.needsUpdate = true;
     // Debris
     n = 0; for (const b of this.parts) { b.l -= dt; b.p.addScaledVector(b.v, dt); b.a += dt * 9; if (b.l > 0) { m.compose(b.p, q.setFromAxisAngle(tmp.b.set(.6, .5, .62), b.a), tmp.c.setScalar(b.z * Math.min(1, b.l * 2.5))); this.bits.setMatrixAt(n, m); this.bits.setColorAt(n++, b.c); } }
     this.parts = this.parts.filter(b => b.l > 0); this.bits.count = n; this.bits.instanceMatrix.needsUpdate = true; this.bits.instanceColor.needsUpdate = true;
     for (const x of this.flares || []) { x.userData.life -= dt; x.material.opacity = Math.max(0, x.userData.life / .3); if (x.userData.life <= 0) x.parent?.remove(x); } if (this.flares) this.flares = this.flares.filter(x => x.userData.life > 0);
-    this.pulseT += dt; this.pulse.visible = this.pulseT < .7; if (this.pulse.visible) { const k = this.pulseT / .7; const w = V(); tr.place(p.s + k * race.st.reach, 0, f.round ? tr.axis(p.s) : 3, this.pulse.position, null, null, w); this.pulse.lookAt(w.add(this.pulse.position)); this.pulse.scale.setScalar(f.round ? R * .93 : 5 + k * 14); this.pulse.material.opacity = 1 - k; }
+    this.pulseT += dt; this.pulse.visible = this.pulseT < .7; if (this.pulse.visible) { const k = this.pulseT / .7; const w = V(); tr.place(p.s + k * race.st.reach, 0, f.round ? tr.axis(p.s) : 3, this.pulse.position, null, null, w); this.pulse.lookAt(w.add(this.pulse.position)); this.pulse.scale.setScalar(f.round ? .93 / f.k : 5 + k * 14); this.pulse.material.opacity = 1 - k; }
 
     // Camera rides the wall with the craft and lags slightly so turns read.
-    const cf = tr.scalar(Math.max(0, p.s - 9), {}), dU = f.round ? wrap(p.u - this.camU, FULL) : p.u - this.camU;
-    this.camU += dU * Math.min(1, dt * 7); if (f.round) this.camU = wrap(this.camU, FULL); else this.camU = clamp(this.camU, -cf.half + 1, cf.half - 1);
+    const cf = tr.scalar(Math.max(0, p.s - 9), {}), dU = f.round ? wrap(p.u - this.camU, f.half) : p.u - this.camU;
+    this.camU += dU * Math.min(1, dt * 7); if (f.round) this.camU = wrap(this.camU, f.half); else this.camU = clamp(this.camU, -cf.half + 1, cf.half - 1);
     this.camH += (Math.max(0, p.h) * .75 - this.camH) * Math.min(1, dt * 7);
     const cam = this.cam, up = tmp.b, pos = tmp.c, look = tmp.d, tall = cam.aspect < 1;
     const back = (tall ? 9.8 : 8) + (p.boost > 0 ? 1.4 : 0); this.back = (this.back ?? back) + (back - (this.back ?? back)) * Math.min(1, dt * 4);
@@ -341,4 +393,7 @@ export class View {
   // Drop resolution if a phone cannot hold the frame rate.
   adapt(dt) { this.slow = this.slow * .97 + (dt > .022 ? 1 : 0) * .03; if (this.slow > .6 && this.res > 1) { this.res = Math.max(1, this.res - .35); this.slow = 0; this.resize(); } }
 }
+// Repaints the red panels of a player craft for rivals and the raider.
+export function paint(g, c, all) { const k = C(c), h = {}; g.traverse(o => { const m = o.material; if (!o.isMesh || !m.color) return; m.color.getHSL(h); if (h.s > .35 && !m.isMeshBasicMaterial || all && m.isMeshStandardMaterial && h.l > .25) m.color.copy(k); }); return g; }
+export function raider() { const g = paint(buildCraft('kestrel', { cannon: 4, engine: 4 }), '#ff8a1f'); g.userData.mats = []; const f = flare('#ff8a1f', 5); f.position.z = -2; g.add(f); return g; }
 function arcShape(r0, r1, a, arc) { const s = new THREE.Shape(); s.absarc(0, 0, r1, a, a + arc, false); s.absarc(0, 0, r0, a + arc, a, true); s.closePath(); return s; }

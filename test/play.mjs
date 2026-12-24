@@ -6,7 +6,7 @@ const ok = (n, v) => { console.log(v ? 'ok  ' : 'FAIL', n); if (!v) process.exit
 const ev = f => pg.evaluate(f);
 await pg.goto('file://' + process.cwd() + '/dist/index.html'); await pg.waitForTimeout(800); await pg.screenshot({ path: out + '/p-title.png' });
 ok('starts with only the capsule', await ev(() => __bl.save.owned.join() === 'pip' && __bl.save.open === 1));
-await pg.tap('#title .hot'); await pg.screenshot({ path: out + '/p-map.png' });
+await pg.tap('#title .hot'); await pg.waitForTimeout(300); ok('first race opens the story', await pg.locator('#story.on').count() === 1); await pg.screenshot({ path: out + '/p-story.png' }); await pg.tap('#turn'); await pg.waitForTimeout(200); await pg.screenshot({ path: out + '/p-map.png' });
 ok('19 stages locked', await pg.locator('.stn.lock').count() === 19);
 await pg.tap('#go'); await pg.waitForFunction(() => __bl.race.state === 'race', null, { timeout: 40000 });
 const u0 = await ev(() => __bl.race.p.u), cdp = await cx.newCDPSession(pg);
@@ -21,6 +21,15 @@ await ev(() => { const r = __bl.race; let k = 0; while (r.state === 'race' && k+
 await pg.waitForSelector('#over.on', { timeout: 40000 }); await pg.screenshot({ path: out + '/p-over.png' });
 ok('win unlocks stage 2 and banks stars', await ev(() => __bl.save.open === 2 && __bl.save.bank > 80));
 await pg.tap('[data-a=hangar]'); await pg.tap('#nextc'); await pg.waitForTimeout(400); await pg.tap('#pick'); await pg.waitForTimeout(300); ok('wings can be bought after stage 1', await ev(() => __bl.save.craft === 'finch')); await pg.screenshot({ path: out + '/p-hangar.png' });
-const bank = await ev(() => __bl.save.bank); await pg.tap('[data-up=engine]'); ok('upgrade bought', await ev(() => __bl.save.up.engine) === (bank >= 20 ? 1 : 0));
-await pg.reload(); await pg.waitForTimeout(400); ok('progress survives reload', await ev(() => __bl.save.craft === 'finch' && __bl.save.open === 2));
+const bank = await ev(() => __bl.save.bank); await pg.tap('[data-up=engine]'); ok('upgrade bought', await ev(() => __bl.save.up.engine) === (bank >= 30 ? 1 : 0));
+ok('ghost of the winning run is kept', await ev(() => __bl.save.ghost[0].length > 1000));
+ok('every upgrade can be bought to the top', await ev(() => { const s = __bl.save, keep = JSON.stringify([s.bank, s.up]); s.bank = 99999; __bl.show('hangar'); for (let i = 0; i < 40; i++) document.querySelector('[data-up]:not([disabled])')?.click(); const all = Object.values(s.up).every(n => n === 5) && 99999 - s.bank <= 7000; [s.bank, s.up] = JSON.parse(keep); return all; }));
+const play = i => pg.evaluate(i => { __bl.start(i); const r = __bl.race; let k = 0; r.st.dmg = 9; while (['race', 'count'].includes(r.state) && k++ < 40000) r.step(1 / 90, __bl.autopilot(r)); r.ev = r.ev.filter(e => e.t === 'done' || e.t === 'fail'); return r.state; }, i);
+const pic = async n => { await pg.waitForSelector('#over.on', { timeout: 40000 }); await pg.screenshot({ path: `${out}/p-${n}.png` }); };
+ok('ghost appears on the next run', await ev(() => { __bl.start(0); const r = __bl.race; let k = 0; while (r.clock < 6 && k++ < 2000) r.step(1 / 90, { steer: 0, fire: false }); r.ev = []; __bl.view.draw(.01); return !!__bl.view.ghost; }));
+ok('boss can be beaten', await play(4) === 'done'); await pic('boss'); await pg.tap('[data-a=tale]'); await pg.waitForTimeout(300); ok('beating a boss tells the next chapter', await ev(() => document.querySelector('#story h2').textContent === 'Glacier Line is open')); await pg.screenshot({ path: out + '/p-chapter.png' }); await pg.tap('#turn'); await pg.waitForTimeout(300); ok('then back to the map', await pg.locator('#map.on').count() === 1);
+await ev(() => { __bl.show('title'); }); await pg.tap('#day'); await pg.waitForTimeout(500); ok('daily course starts', await ev(() => !!__bl.race.stage.daily)); await pg.screenshot({ path: out + '/p-daily.png' });
+ok('daily course can be finished', await play('daily') === 'done'); await pic('dayover'); ok('daily best is kept', await ev(() => !!__bl.save.daily.best && !!__bl.save.daily.ghost));
+await ev(() => { __bl.start(5); __bl.race.time = .01; }); await pic('fail'); await ev(() => { __bl.start(5); __bl.race.time = .01; }); await pic('fail2'); ok('help arrives after two failed tries', await ev(() => { __bl.start(5); return __bl.race.help === 1; })); await ev(() => __bl.show('map')); await pg.waitForTimeout(200); await pg.screenshot({ path: out + '/p-map2.png' });
+await pg.reload(); await pg.waitForTimeout(400); ok('progress survives reload', await ev(() => __bl.save.craft === 'finch' && __bl.save.open === 6));
 ok('no script errors ' + errs, !errs.length); await b.close();

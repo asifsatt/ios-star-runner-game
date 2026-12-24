@@ -1,5 +1,5 @@
-import { STAGES, LINES, CRAFT, UPGRADES, UP_COST, craftStats } from './data.js';
-import { Race, autopilot } from './sim.js';
+import { STAGES, LINES, CRAFT, UPGRADES, UP_COST, craftStats, GOALS, TWISTS, STORY, daily } from './data.js';
+import { Race, autopilot, FIELD } from './sim.js';
 import { View } from './render.js';
 import { Sound } from './audio.js';
 
@@ -10,10 +10,20 @@ const starSVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path style="fill:v
 
 // Saved progress. The key is the game's first name: keep it, or players lose their saves.
 const SAVE_KEY = 'borelight';
-const fresh = { v: 1, bank: 0, best: {}, open: 1, owned: ['pip'], craft: 'pip', up: { engine: 0, grip: 0, cannon: 0, seeker: 0, pulse: 0, hull: 0, boost: 0 }, music: true, sfx: true, haptics: true, auto: false, sens: 1 };
+const fresh = { v: 2, fails: {}, ghost: {}, daily: {}, seen: 0, rival: true, bank: 0, best: {}, open: 1, owned: ['pip'], craft: 'pip', up: { engine: 0, grip: 0, cannon: 0, seeker: 0, pulse: 0, hull: 0, boost: 0 }, music: true, sfx: true, haptics: true, auto: false, sens: 1 };
 let save = structuredClone(fresh);
-try { const raw = window.BOOSTRIDER_SAVE || localStorage.getItem(SAVE_KEY); if (raw) { const o = typeof raw === 'string' ? JSON.parse(raw) : raw; save = { ...fresh, ...o, up: { ...fresh.up, ...o.up } }; } } catch { }
+try { const raw = window.BOOSTRIDER_SAVE || localStorage.getItem(SAVE_KEY); if (raw) { const o = typeof raw === 'string' ? JSON.parse(raw) : raw; save = { ...structuredClone(fresh), ...o, up: { ...fresh.up, ...o.up } };
+  // The courses were rebuilt in version 2: medals and progress stay, old times and ghosts no longer compare.
+  if (!(o.v >= 2)) { save.v = 2; save.ghost = {}; for (const b of Object.values(save.best)) b.time = null; } }  } catch { }
 function store() { const s = JSON.stringify(save); try { localStorage.setItem(SAVE_KEY, s); } catch { } native?.postMessage({ type: 'save', data: s }); }
+
+// A ghost is the craft's distance, position and height five times a second, packed as text.
+const A64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_', put = (n, k) => { n = Math.max(0, Math.min(64 ** k - 1, Math.round(n))); let s = ''; while (k--) { s = A64[n % 64] + s; n = Math.floor(n / 64); } return s; };
+const packGhost = rec => rec.map(([s, u, h]) => put(s * 8, 3) + put((u + 64) * 32, 2) + put((h + 9) * 2, 1)).join('');
+const readGhost = t => { if (!t) return null; const n = i => A64.indexOf(t[i]), out = []; for (let i = 0; i + 5 < t.length; i += 6) out.push([(n(i) * 4096 + n(i + 1) * 64 + n(i + 2)) / 8, (n(i + 3) * 64 + n(i + 4)) / 32 - 64, n(i + 5) / 2 - 9]); return out; };
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const nth = n => n + (['th', 'st', 'nd', 'rd'][n] || 'th');
+const helpFor = i => Math.max(0, Math.min(3, (save.fails[i] || 0) - 1));      // from the second failed try
 
 const snd = new Sound(); snd.on.music = save.music; snd.on.sfx = save.sfx;
 const view = new View($('#c'));
@@ -31,8 +41,9 @@ const shade = h => `color-mix(in srgb, ${h} 55%, #0a0c10)`;
 function drawMap() {
   $('#net').innerHTML = LINES.map((l, li) => `<div class="ln" style="--c:${l.color}"><b>${l.name}</b>${STAGES.filter(s => s.line === li).map(s => `<button class="stn ${s.i >= save.open ? 'lock' : ''} ${s.boss ? 'boss' : ''} m${save.best[s.i]?.medal || 0} ${s.i === sel ? 'sel' : ''}" style="--c:${s.pal.panel};--c2:${s.pal.light};--gem:${s.star}" data-s="${s.i}" ${s.i >= save.open ? 'disabled' : ''}><i>${s.i + 1}</i>${s.name}</button>`).join('')}</div>`).join('');
   const s = STAGES[sel], b = save.best[sel], e = $('#info'); for (const [k, v] of [['--line', shade(s.pal.panel)], ['--c', s.pal.panel], ['--c2', s.pal.light], ['--gem', s.star]]) e.style.setProperty(k, v);
-  $('#info h2').textContent = s.name; $('#info p').textContent = s.tip;
-  $('#info small').textContent = `${Math.round(s.tunnel * 100)}% tunnel. ` + (b ? `Best ${b.time.toFixed(1)}s, ${['', 'bronze', 'silver', 'gold'][b.medal]}` : 'Not finished yet') + `. Flying ${craftOf(save.craft).name}.`;
+  const g = GOALS[s.goal], t = TWISTS[s.twist], tags = $$('#info .tags b'); tags[0].textContent = g.name; tags[1].textContent = s.twist ? t.name : '';
+  $('#info h2').textContent = s.name; $('#info p').textContent = `${g.what} ${t.what}`;
+  $('#info small').textContent = (b ? `${b.time ? `Best ${b.time.toFixed(1)}s, ` : ''}${['', 'bronze', 'silver', 'gold'][b.medal]} medal` : 'Not finished yet') + `. Flying ${craftOf(save.craft).name}.${helpFor(sel) ? ' Extra help is on after your last tries.' : ''}`;
 }
 $('#net').addEventListener('click', e => { const b = e.target.closest('.stn'); if (!b || b.disabled) return; ui(); if (sel === +b.dataset.s) return start(sel); sel = +b.dataset.s; drawMap(); });
 
@@ -49,7 +60,7 @@ $('#pick').onclick = () => { const c = CRAFT[look]; if (!save.owned.includes(c.i
 const turn = d => { ui(); look = (look + d + CRAFT.length) % CRAFT.length; drawHangar(); }; $('#prev').onclick = () => turn(-1); $('#nextc').onclick = () => turn(1);
 
 function drawSettings() {
-  const T = [['music', 'Music'], ['sfx', 'Sound effects'], ['auto', 'Fire automatically']]; if (native) T.push(['haptics', 'Vibration']);
+  const T = [['music', 'Music'], ['sfx', 'Sound effects'], ['auto', 'Fire automatically'], ['rival', 'Show ghost of my best run']]; if (native) T.push(['haptics', 'Vibration']);
   $('#togs').innerHTML = T.map(([k, n]) => `<button class="tog" role="switch" aria-checked="${!!save[k]}" data-k="${k}">${n}<i></i></button>`).join(''); $('#sens').value = save.sens;
 }
 $('#togs').addEventListener('click', e => { const b = e.target.closest('.tog'); if (!b) return; const k = b.dataset.k; save[k] = !save[k]; snd.on.music = save.music; snd.on.sfx = save.sfx; snd.start(); snd.levels(); store(); drawSettings(); ui(); });
@@ -57,32 +68,55 @@ $('#sens').oninput = e => { save.sens = +e.target.value; store(); };
 const ui = () => { snd.start(); snd.play({ t: 'ui' }); haptic('light'); };
 $$('[data-go]').forEach(b => b.addEventListener('click', () => { ui(); show(b.dataset.go); }));
 
+// Story pages. `after` runs when the reader closes the last one.
+let page = 0, pages = [], after = null;
+function tell(list, then) { pages = list; page = 0; after = then; show('story'); drawStory(); }
+function drawStory() { const k = pages[page], s = STORY[k]; $('#story small').textContent = k ? k === STORY.length - 1 ? 'The end' : `Chapter ${k + 1}` : 'Chapter 1'; $('#story h2').textContent = s.title; $('#story .page>div').replaceChildren(...s.text.map(t => { const p = document.createElement('p'); p.textContent = t; return p; })); $('#turn').textContent = page < pages.length - 1 ? 'Next' : 'Continue'; }
+$('#turn').onclick = () => { ui(); if (++page < pages.length) drawStory(); else { const f = after; after = null; f(); } };
+const cleared = () => [0, ...[4, 9, 14, 19].map((i, k) => save.best[i] ? k + 1 : 0).filter(Boolean)];
+$('#play').onclick = () => { ui(); if (!save.seen) { save.seen = 1; store(); tell([0], () => show('map')); } else show('map'); };
+$('#tale').onclick = () => { ui(); save.seen ||= 1; store(); tell(cleared(), () => show('title')); };
+$('#day').onclick = () => { ui(); start('daily'); };
+
+let run = 0;          // what is being raced: a stage index, or 'daily'
 function start(i) {
-  sel = i; demo = false; paused = false; overT = 0; race = new Race(STAGES[i], stats()); view.load(race, save.craft, save.up); snd.start(); snd.song(STAGES[i].line, i);
-  document.documentElement.style.setProperty('--line', LINES[STAGES[i].line].color); $('#hud').style.setProperty('--gem', STAGES[i].star);
-  Object.assign(inp, { steer: 0, fire: false, pulse: false }); touch.clear(); steerId = null; show('race'); say(STAGES[i].name, STAGES[i].tip, 2.6); hud(true);
+  run = i; const st = i === 'daily' ? daily(today()) : STAGES[i]; if (i !== 'daily') sel = i; if (i === 'daily' && save.daily.day !== st.daily) save.daily = { day: st.daily };
+  demo = false; paused = false; overT = 0; race = new Race(st, { ...stats(), help: helpFor(i) }); view.load(race, save.craft, save.up, save.rival ? readGhost(i === 'daily' ? save.daily.ghost : save.ghost[i]) : null); snd.start(); snd.song(st.line, st.song);
+  document.documentElement.style.setProperty('--line', LINES[st.line].color); $('#hud').style.setProperty('--gem', st.star);
+  Object.assign(inp, { steer: 0, fire: false, pulse: false }); touch.clear(); steerId = null; show('race'); const g = GOALS[st.goal], t = TWISTS[st.twist]; say(`${st.name}: ${g.name}`, st.goal === 'stars' ? `Collect ${race.need} stars before the station.` : g.what, 2.8); queue = [[st.twist ? t.name : 'Tip', st.twist ? t.what : st.tip, 2.6]]; if (st.twist && !st.daily) queue.push(['', st.tip, 2.6]); hud(true);
 }
 $('#go').onclick = () => { ui(); start(sel); };
 const setPause = on => { if (screen === 'race' && on && !demo) { paused = true; $('#pause').classList.add('on'); screen = 'pause'; } else if (screen === 'pause' && !on) { paused = false; show('race'); } };
-$('#bpause').onclick = () => { ui(); setPause(true); }; $('#resume').onclick = () => { ui(); setPause(false); }; $('#restart').onclick = () => { ui(); start(sel); }; $('#quit').onclick = () => { ui(); leave('map'); };
+$('#bpause').onclick = () => { ui(); setPause(true); }; $('#resume').onclick = () => { ui(); setPause(false); }; $('#restart').onclick = () => { ui(); start(run); }; $('#quit').onclick = () => { ui(); leave(run === 'daily' ? 'title' : 'map'); };
 function leave(to) { race = null; demo = true; paused = false; view.free(); show(to); }
 document.addEventListener('visibilitychange', () => { if (document.hidden) setPause(true); }); window.boostriderPause = () => setPause(true);
 
 function finish() {
-  const q = race.result(), s = race.stage, old = save.best[s.i]; let prize = 0;
-  if (q.won) { prize = [0, 10, 20, 40][q.medal] - [0, 10, 20, 40][old?.medal || 0]; prize = Math.max(0, prize); save.open = Math.max(save.open, Math.min(STAGES.length, s.i + 2)); save.best[s.i] = { time: Math.min(q.time, old?.time ?? 1e9), medal: Math.max(q.medal, old?.medal || 0) }; }
-  const won = q.won ? CRAFT.filter(c => c.earn && c.earn <= s.i + 1 && !save.owned.includes(c.id)) : [];
+  const q = race.result(), s = race.stage, day = run === 'daily', old = day ? save.daily.best : save.best[s.i]; let prize = 0;
+  if (q.won) {
+    prize = Math.max(0, [0, 10, 20, 40][q.medal] - [0, 10, 20, 40][old?.medal || 0]); if (day && !old) prize += 60;
+    const best = { time: Math.min(q.time, old?.time || 1e9), medal: Math.max(q.medal, old?.medal || 0) }, g = !(old?.time <= q.time) && race.rec.length < 1500 ? packGhost(race.rec) : null;
+    if (day) { save.daily.best = best; if (g) save.daily.ghost = g; } else { save.open = Math.max(save.open, Math.min(STAGES.length, s.i + 2)); save.best[s.i] = best; if (g) save.ghost[s.i] = g; }
+  }
+  save.fails[run] = q.won ? 0 : (save.fails[run] || 0) + 1;
+  const won = q.won && !day ? CRAFT.filter(c => c.earn && c.earn <= s.i + 1 && !save.owned.includes(c.id)) : [];
   for (const c of won) { save.owned.push(c.id); save.craft = c.id; look = CRAFT.indexOf(c); }
-  const sum = q.stars + q.bonus + prize; save.bank += sum; store();
-  const last = s.i === STAGES.length - 1, canNext = q.won && !last, medal = ['', 'Bronze', 'Silver', 'Gold'][q.medal];
-  const next = CRAFT.find(c => !save.owned.includes(c.id)), afford = next && save.bank >= next.cost;
-  $('#over .panel').innerHTML = `<div class="medal">${q.won ? `<i style="background:${['', '#d99a6c', '#c9d3d8', '#ffd21f'][q.medal]}"></i>` : ''}<h2>${q.won ? (last ? 'End of the line' : `${medal} at ${s.name}`) : 'Out of time'}</h2></div>
-  <div class="tally">${q.won ? `<span>Stage time</span><b>${q.time.toFixed(1)}s</b><span>Time left</span><b>${q.left.toFixed(1)}s</b>` : `<span>Distance to go</span><b>${Math.max(0, Math.round(race.track.length - race.p.s))}m</b>`}<span>Floor stars</span><b>${q.stars} of ${q.total}</b><span>From drones</span><b>${q.bonus}</b>${prize ? `<span>${medal} medal</span><b>${prize}</b>` : ''}<span><strong>Stars banked</strong></span><b>+${sum}</b></div>
-  ${won.length ? `<p><strong>New craft: ${won.at(-1).name}.</strong> ${won.at(-1).kind}, yours for clearing stage ${won.at(-1).earn}. Your upgrades carry over.</p>` : !q.won ? '<p>You keep the stars. Spend them on the engine, or hold the outside wall through bends for more speed.</p>' : afford ? `<p>You can afford the ${next.name}. See the hangar.</p>` : next ? `<p>${next.cost - save.bank} more stars for the ${next.name}.</p>` : ''}
-  <div class="row"><button class="hot" data-a="${canNext ? 'next' : 'again'}">${canNext ? 'Next stage' : 'Race again'}</button>${canNext ? '<button data-a="again" style="background:#cfe0dd">Again</button>' : ''}<button data-a="hangar" style="background:#cfe0dd">Hangar</button><button data-a="map" style="background:#cfe0dd">Map</button></div>`;
-  screen = 'over'; $('#over').classList.add('on'); $('#hud').classList.remove('on');
+  const sum = q.stars + q.combo + q.bonus + prize; save.bank += sum;
+  const tale = q.won && s.boss && !day && save.seen < s.line + 2 ? s.line + 1 : 0; if (tale) save.seen = tale + 1; store();
+  const last = !day && s.i === STAGES.length - 1, canNext = q.won && !last && !day, medal = ['', 'Bronze', 'Silver', 'Gold'][q.medal];
+  const next = CRAFT.find(c => !save.owned.includes(c.id)), afford = next && save.bank >= next.cost, line = (a, b) => `<span>${a}</span><b>${b}</b>`;
+  const lost = { time: 'Out of time', stars: 'Not enough stars', place: `Finished ${nth(q.place)}`, away: 'The raider got away', wreck: 'Shields gone' }[q.why];
+  const detail = { race: q.won ? line('Time left', q.left.toFixed(1) + 's') : line('Distance to go', Math.max(0, Math.round((race.track.arena?.a ?? race.track.length) - race.p.s)) + 'm'), stars: line('Stars needed', q.need), rivals: q.place ? line('Place', `${nth(q.place)} of ${FIELD}`) : '', chase: q.won ? '' : line('Raider armour left', Math.ceil(100 * Math.max(0, race.raider?.hp || 0) / (race.raider?.max || 1)) + '%'), survive: line('Hits and falls', race.hits + race.falls), boss: q.won ? line('Hits and falls', race.hits + race.falls) : race.boss ? line('Warden armour left', Math.ceil(100 * race.boss.hp / race.boss.max) + '%') : '' }[q.goal];
+  const hint = { time: 'Spend stars on the engine, or hold the outside wall through bends for more speed.', stars: 'Follow the line of stars, and take the star lane at forks.', place: 'Shoot rivals to slow them, and hit every boost pad.', away: 'Line up behind the raider and keep firing. The Cannon upgrade helps most.', wreck: s.boss ? 'Only the green part takes full damage. In a boss fight, 20 stars in a row mends a shield.' : 'Collect 30 stars in a row to mend a shield.' }[q.why];
+  const help = helpFor(run);
+  $('#over .panel').innerHTML = `<div class="medal">${q.won ? `<i style="background:${['', '#d99a6c', '#c9d3d8', '#ffd21f'][q.medal]}"></i>` : ''}<h2>${q.won ? day ? `${medal} on today's course` : `${medal} at ${s.name}` : lost}</h2></div>
+  <div class="tally">${q.won ? line('Time', q.time.toFixed(1) + 's') : ''}${detail}${line('Floor stars', `${q.stars} of ${q.total}`)}${q.combo ? line(`Combo bonus, best ${q.best} in a row`, q.combo) : ''}${line('From targets', q.bonus)}${prize ? line(day && !old ? 'Medal and daily prize' : `${medal} medal`, prize) : ''}<span><strong>Stars banked</strong></span><b>+${sum}</b></div>
+  ${won.length ? `<p><strong>New craft: ${won.at(-1).name}.</strong> ${won.at(-1).kind}, yours for clearing stage ${won.at(-1).earn}. Your upgrades carry over.</p>` : !q.won ? `<p>You keep the stars. ${hint}${help ? ' The next try is a little easier.' : ''}</p>` : afford ? `<p>You can afford the ${next.name}. See the hangar.</p>` : next ? `<p>${next.cost - save.bank} more stars for the ${next.name}.</p>` : ''}
+  <div class="row"><button class="hot" data-a="${tale ? 'tale' : canNext ? 'next' : 'again'}">${tale ? 'Continue' : canNext ? 'Next stage' : 'Race again'}</button>${canNext && !tale ? '<button data-a="again" style="background:#cfe0dd">Again</button>' : ''}<button data-a="hangar" style="background:#cfe0dd">Hangar</button><button data-a="${day ? 'title' : 'map'}" style="background:#cfe0dd">${day ? 'Menu' : 'Map'}</button></div>`;
+  screen = 'over'; $('#over').classList.add('on'); $('#hud').classList.remove('on'); chapter = tale;
 }
-$('#over').addEventListener('click', e => { const a = e.target.closest('[data-a]')?.dataset.a; if (!a) return; ui(); if (a === 'next') start(sel + 1); else if (a === 'again') start(sel); else leave(a); });
+let chapter = 0;
+$('#over').addEventListener('click', e => { const a = e.target.closest('[data-a]')?.dataset.a; if (!a) return; ui(); if (a === 'tale') { sel = Math.min(STAGES.length - 1, sel + 1); leave('map'); tell([chapter], () => show('map')); } else if (a === 'next') start(sel + 1); else if (a === 'again') start(run); else leave(a); });
 
 // Input: relative drag on the left, buttons on the right, plus keys and gamepad.
 const inp = { steer: 0, fire: false, pulse: false }, keys = new Set(), touch = new Map(); let steerId = null, sx = 0, tSteer = 0, wantPulse = false;
@@ -108,25 +142,31 @@ function read(dt) {
   inp.steer = tSteer || g || kSteer; inp.fire = touch.size > 0 || keys.has(' ') || gf || save.auto; inp.pulse = wantPulse; wantPulse = false;
 }
 
-function say(a, b, t = 1.1) { const m = $('#msg'); m.textContent = a; if (b) { const s = document.createElement('small'); s.textContent = b; m.append(s); } msgT = t; }
-let cellN = -1;
+function say(a, b, t = 1.1) { const m = $('#msg'); m.textContent = a; m.classList.toggle('sub', !a); if (b) { const s = document.createElement('small'); s.textContent = b; m.append(s); } msgT = t; }
+let cellN = -1, queue = [], comboN = '';
 function hud(force) {
-  const { p } = race, L = race.track.length, t = race.time; const ck = $('#clock'); ck.textContent = t.toFixed(1); ck.classList.toggle('low', t < 10);
-  const k = Math.min(1, p.s / L); $('#track s').style.transform = `scaleX(${k})`; $('#track i').style.left = k * 100 + '%';
+  const { p } = race, L = race.track.length, t = race.time; const ck = $('#clock'); const left = Math.max(0, Math.round(L - p.s)), G = race.goal, fight = race.boss && !race.beat;
+  ck.textContent = G === 'rivals' ? nth(race.place) : race.timed && !race.boss ? t.toFixed(1) : race.boss ? race.boss.t.toFixed(0) + 's' : left + 'm'; ck.classList.toggle('low', race.timed && !race.boss ? t < 10 : G === 'rivals' ? race.place > 3 : G === 'chase' && left < 900);
+  const am = $('#aim'), at = G === 'stars' ? `${race.gotStars} of ${race.need} stars` : G === 'rivals' ? `of ${FIELD}, top 3 to pass` : G === 'chase' ? 'left to catch it' : G === 'survive' ? 'to the station' : fight ? 'Destroy the Warden' : G === 'boss' && !race.boss ? 'to reach the Warden' : ''; if (am.textContent !== at) am.textContent = at; am.classList.toggle('ok', G === 'stars' && race.gotStars >= race.need);
+  const cb = race.chain >= 5 ? race.mult + '/' + race.chain : ''; if (cb !== comboN || force) { comboN = cb; $('#combo').innerHTML = cb ? `x${race.mult}<small>${race.chain} in a row</small>` : ''; }
+  const gu = race.gust, ge = $('#gust'); ge.style.opacity = Math.min(1, Math.max(0, Math.abs(gu) - 6) / 14); ge.textContent = gu > 0 ? '\u203a\u203a\u203a' : '\u2039\u2039\u2039';
+  const k = Math.min(1, p.s / (race.track.arena?.a ?? L)); $('#track s').style.transform = `scaleX(${k})`; $('#track i').style.left = k * 100 + '%';
   const key = p.shield + race.st.shield * 20; if (key !== cellN || force) { cellN = key; $('#cells').innerHTML = Array.from({ length: race.st.shield }, (_, i) => `<i class="${i >= p.shield ? 'x' : p.shield === 1 ? 'last' : ''}"></i>`).join(''); }
-  const n = race.gotStars + race.bonus; if (force || $('#hs').dataset.n != n) { $('#hs').dataset.n = n; $('#hs').innerHTML = `<span class="stars">${starSVG}${n}</span>`; }
+  const n = race.score + race.bonus; if (force || $('#hs').dataset.n != n) { $('#hs').dataset.n = n; $('#hs').innerHTML = `<span class="stars">${starSVG}${n}</span>`; }
   $('#spd').innerHTML = `${Math.round(p.v * 9)} <small>km/h${p.line > .6 ? ', on the line' : ''}</small>`;
   $('#puls').style.setProperty('--q', p.pulse * 100 + '%'); $('#puls').classList.toggle('full', p.pulse >= 1); $('#fire').classList.toggle('dn', inp.fire); $('#stick i').style.transform = `translateX(${(tSteer || kSteer) * 40}px)`;
-  const b = race.boss, bb = $('#bossb'); bb.style.display = b && !b.dead && !b.gone ? 'block' : 'none'; if (b) { bb.firstElementChild.textContent = LINES[race.stage.line].boss; $('#bossb s').style.transform = `scaleX(${Math.max(0, b.hp / b.max)})`; }
+  const b = race.boss || race.raider, bb = $('#bossb'); bb.style.display = b && !b.dead && !b.gone ? 'block' : 'none'; if (b) { bb.firstElementChild.textContent = race.boss ? LINES[race.stage.line].boss : 'Raider'; $('#bossb s').style.transform = `scaleX(${Math.max(0, b.hp / b.max)})`; }
   $('#flash').style.opacity = flash * .5;
 }
 function react(ev) {
   for (const e of ev) {
     snd.play(e);
     if (e.t === 'go') say('Go'); if (e.t === 'boost') haptic('medium'); if (e.t === 'star') haptic('soft');
-    if (e.t === 'hurt') { flash = 1; haptic('heavy'); } if (e.t === 'wreck') { say('Wrecked'); haptic('error'); } if (e.t === 'fall') { say('Missed the gap', 'Hit a boost pad before the ramp.', 1.6); haptic('error'); }
-    if (e.t === 'warn') say(LINES[race.stage.line].boss, 'Aim for the eye', 2); if (e.t === 'boss') say('Warden down', '40 stars', 1.8); if (e.t === 'boom' || e.t === 'land') haptic('medium');
-    if (e.t === 'done') { say('Station reached', '', 3); haptic('success'); } if (e.t === 'fail') say('Out of time', '', 3);
+    if (e.t === 'hurt') { flash = 1; haptic('heavy'); } if (e.t === 'wreck') { say('Wrecked'); haptic('error'); } if (e.t === 'fall') { e.hole ? say('The deck gave way', 'Orange panels drop. Keep to the solid side.', 1.8) : say('Missed the gap', 'Hit a boost pad before the ramp.', 1.6); haptic('error'); }
+    if (e.t === 'warn') { queue = []; say(LINES[race.stage.line].boss, ['Shoot when the green eye opens.', 'Its vents glow green in turn. Hit the lit one.', 'Break all three pods, then hit the core.', 'Hit the green core while it charges, then dodge the beam.'][race.stage.line], 3); } if (e.t === 'boss') say('Warden down', '40 stars', 2.4); if (e.t === 'boom' || e.t === 'land') haptic('medium');
+    if (e.t === 'fork') { const r = e.side > 0 ? 'right' : 'left', l = e.side > 0 ? 'left' : 'right'; queue = []; say('Fork ahead', `Stars and shutters ${r}. Clear road ${l}.`, 1.6); }
+    if (e.t === 'crack') haptic('medium'); if (e.t === 'chain') say(`Stars x${e.n}`, '', .9); if (e.t === 'mend') say('Shield mended', '', 1);
+    if (e.t === 'done') { queue = []; say(race.goal === 'chase' ? 'Raider down' : race.goal === 'boss' ? 'Line open' : race.goal === 'rivals' ? `${nth(race.placed)} place` : 'Station reached', '', 3); haptic('success'); } if (e.t === 'fail') { queue = []; say({ time: 'Out of time', stars: 'Not enough stars', place: `${nth(race.placed)} place`, away: 'It got away', wreck: 'Shields gone' }[race.why], '', 3); }
   }
 }
 
@@ -134,11 +174,11 @@ let last = performance.now();
 function frame(now) {
   requestAnimationFrame(frame); const raw = (now - last) / 1000, dt = Math.min(.05, raw); last = now;
   if (screen === 'hangar') { view.drawHangar(dt, innerWidth > innerHeight ? .2 : 0); snd.engine(0, 0, false); snd.tick(.2); return; }
-  if (!race || !view.scene || screen === 'map') { snd.engine(0, 0, false); snd.tick(.2); return; }
+  if (!race || !view.scene || screen === 'map' || screen === 'story' && !demo) { snd.engine(0, 0, false); snd.tick(.2); return; }
   if (!paused) {
     if (!demo) read(dt); const n = Math.max(1, Math.ceil(dt * 90)), pulse = inp.pulse;
     for (let i = 0; i < n; i++) { if (demo) race.step(dt / n, autopilot(race)); else { race.step(dt / n, inp); inp.pulse = false; } } inp.pulse = pulse;
-    const ev = race.ev; race.ev = []; view.events(ev); if (!demo) { react(ev); if ((msgT -= dt) <= 0) $('#msg').textContent = ''; flash *= Math.exp(-6 * dt); hud(); if ((race.state === 'done' || race.state === 'fail') && screen === 'race' && (overT += dt) > 1.7) finish(); }
+    const ev = race.ev; race.ev = []; view.events(ev); if (!demo) { react(ev); if ((msgT -= dt) <= 0) { if (queue.length && race.state === 'race') say(...queue.shift()); else $('#msg').textContent = ''; } flash *= Math.exp(-6 * dt); hud(); if ((race.state === 'done' || race.state === 'fail') && screen === 'race' && (overT += dt) > 1.7) finish(); }
     else if (race.state !== 'race') { race = null; attract(); }
     if (!demo) snd.engine(race.p.v, race.p.boost > 0, race.state === 'race'); view.draw(dt); if (raw < .2) view.adapt(raw);
   } else snd.engine(0, 0, false);

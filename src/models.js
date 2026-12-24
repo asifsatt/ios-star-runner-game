@@ -91,9 +91,15 @@ export function buildCraft(id, up = {}) {
   g.userData = { eng, jets }; return g;
 }
 
-export function buildDrone(kind) {
+export function buildDrone(kind, type = 0) {
   const g = new THREE.Group(), shell = std('#2b2f3a', { flatShading: true }), light = std('#c9ccd2', { flatShading: true }), red = glow('#ff2f55');
   g.userData.spin = null;
+  if (kind === 'm') {               // Boulder
+    const rock = std('#7d6f60', { flatShading: true }), dark = std('#4e463e', { flatShading: true }), a = M(new THREE.IcosahedronGeometry(2), rock), b = M(new THREE.IcosahedronGeometry(1.2), dark, 1.1, -.5, .4); a.scale.y = .85; const s = new THREE.Group(); s.add(a, b); g.add(s); g.userData.mats = [rock, dark]; return g;
+  }
+  if (kind === 'p') {               // Pod: grown by the Polyp Warden to shield itself
+    const skin = std('#c2417c', { flatShading: true }), tip = glow('#7dffe0'), s = new THREE.Group(); s.add(M(new THREE.OctahedronGeometry(1), skin)); for (let i = 0; i < 4; i++) { const t = M(new THREE.ConeGeometry(.28, 1.1, 4), skin, Math.cos(i * 1.571) * .95, Math.sin(i * 1.571) * .95, 0); t.rotation.z = i * 1.571 - 1.571; s.add(t); } s.add(M(new THREE.OctahedronGeometry(.4), tip, 0, 0, -.8)); g.add(s); g.userData.spin = s; g.userData.mats = [skin]; return g;
+  }
   if (kind === 'd') {
     const b = M(new THREE.OctahedronGeometry(.95), shell); b.scale.y = .72; g.add(b);
     const r = M(new THREE.TorusGeometry(1.35, .16, 4, 8), light); r.rotation.x = Math.PI / 2; g.add(r); g.userData.spin = r;
@@ -117,7 +123,13 @@ export function buildDrone(kind) {
     const c = M(new THREE.CylinderGeometry(2.4, 2.9, 1.2, 9), shell); c.rotation.x = Math.PI / 2; g.add(c);
     const arms = new THREE.Group(); g.add(arms); g.userData.spin = arms; g.userData.axis = 'z';
     for (let i = 0; i < 6; i++) { const p = new THREE.Group(); p.add(M(new THREE.BoxGeometry(.7, 1.7, .6), light, 0, 3.1, 0), M(new THREE.OctahedronGeometry(.3), red, 0, 3.7, -.4)); p.rotation.z = i * 1.047; arms.add(p); }
-    g.add(M(new THREE.IcosahedronGeometry(1.35), light, 0, 0, -.6), M(new THREE.OctahedronGeometry(.7), red, 0, 0, -1.4));
+    // Each Warden has its own armour. The green core is the place to hit; it turns grey while it is shut.
+    const trim = [std('#8fd6e8', { flatShading: true }), std('#d8622a', { flatShading: true }), std('#c2417c', { flatShading: true }), std('#d9b13a', { flatShading: true })][type]; light.color.copy(trim.color);
+    if (type === 0) for (let i = 0; i < 9; i++) { const s = M(new THREE.ConeGeometry(.42, 2.2 + (i % 3) * .7, 4), trim, Math.cos(i * .698) * 2.7, Math.sin(i * .698) * 2.7, .3); s.rotation.z = i * .698 - 1.571; g.add(s); }
+    if (type === 1) for (const sd of [-1, 1]) g.add(M(new THREE.BoxGeometry(1.7, 2.6, 1.8), shell, 1.63 * sd, 0, -.7), M(new THREE.CylinderGeometry(.5, .8, 2.4, 6), trim, 1.63 * sd, 2.2, .2));
+    if (type === 2) for (let i = 0; i < 7; i++) { const t = M(new THREE.ConeGeometry(.5, 3.4, 5), trim, Math.cos(i * .898) * 1.9, Math.sin(i * .898) * 1.9, 1.2); t.rotation.z = i * .898 - 1.571; t.rotation.x = .5; g.add(t); }
+    if (type === 3) { for (let i = -2; i <= 2; i++) g.add(M(new THREE.ConeGeometry(.55, 2.6 - Math.abs(i) * .4, 4), trim, i * 1.05, 3.4 - Math.abs(i) * .25, 0)); g.add(M(new THREE.BoxGeometry(5.6, .8, 1.2), trim, 0, 2.1, 0), M(new THREE.BoxGeometry(1, 3, 1), shell, -3.4, -.4, -.4), M(new THREE.BoxGeometry(1, 3, 1), shell, 3.4, -.4, -.4)); }
+    const weak = M(new THREE.IcosahedronGeometry(type === 1 ? .85 : 1.15), glow('#8dff3a'), 0, 0, -1.75); g.add(M(new THREE.CylinderGeometry(1.5, 1.7, .5, 8).rotateX(Math.PI / 2), shell, 0, 0, -.9), weak); g.userData.weak = weak;
   }
   const f = flare('#ff2f55', kind === 'B' ? 6 : 2.4); f.position.z = kind === 'B' ? -1.8 : -1; g.add(f);
   g.userData.mats = [shell, light]; return g;

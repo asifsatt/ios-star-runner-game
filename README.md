@@ -1,12 +1,14 @@
 # Boost Rider
 
-An original arcade tunnel racer for iPhone and iPad: 20 stages, five craft, seven upgrade tracks.
+An original arcade tunnel racer for iPhone and iPad: 20 stages, four boss fights, a daily course, five craft, seven upgrade tracks.
+
+Six kinds of course (time attack, star rush, rival race, chase, survival, boss fight), each with its own twist: black ice, crosswind, blackout, rockfall, low gravity, moving walls or a power surge. Tracks have forks, loops, corkscrews, long drops, collapsing bridges and four tunnel shapes. Boss fights at stages 5, 10, 15 and 20 run on an endless loop until you or the Warden is wrecked.
 
 Flat-shaded polygon look. You start in a bare capsule: upgrades bolt visible parts onto it, and clearing stages 3, 8, 13 and 18 awards new wings.
 
 ![Colour schemes](docs/schemes.png)
 
-![The five craft and their upgrades](docs/ships.png)
+![Every ship: yours, rivals, drones and bosses](docs/ships.png)
 
 ## Run it on an iPhone (needs a Mac with Xcode 15 or later)
 1. Open `ios/BoostRider.xcodeproj`.
@@ -28,7 +30,11 @@ The app is a small Swift shell (`GameController.swift`) around the bundled game 
 Run `npm install && node build.mjs` first: the browser tests use the built page.
 
 - `node test/sim.mjs`: autopilot plays all 20 stages, reports tunnel share, fails if any cannot be finished.
-- `node test/lazy.mjs`: the same with a slow driver that never dodges.
+- `node test/sim.mjs 0 20 1 30` also plays 30 daily courses. Each row shows a normal player, a player with no upgrades and a slow driver.
+- `node test/shop.mjs`: every upgrade level does something and can be earned in one playthrough.
+- `node test/arena.mjs`: the boss arena repeats with no seam.
+- `node test/path.mjs`: the star line never turns sharply.
+- `node test/features.mjs <dir>`: pictures of every track piece, twist and boss.
 - `node test/play.mjs <dir>`: touch, keyboard, pause, win and purchase checks in a browser (needs Playwright).
 
 Uses three.js (MIT) and Barlow Condensed (SIL Open Font License).
