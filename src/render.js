@@ -57,7 +57,6 @@ void main(){ vec3 d=normalize(vP); float a=atan(d.x,d.z)/6.28318, y=d.y;
   #include <colorspace_fragment>
 }`;
 
-function starShape(r, k = .46) { const s = new THREE.Shape(); for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5, q = i % 2 ? r * k : r; s[i ? 'lineTo' : 'moveTo'](Math.sin(a) * q, Math.cos(a) * q); } return s; }
 function merge(list) {
   const pos = [], col = [], idx = [];
   for (const [g, c, y] of list) { const b = pos.length / 3, k = C(c), p = g.attributes.position; for (let i = 0; i < p.count; i++) { pos.push(p.getX(i), y, p.getY(i)); col.push(k.r, k.g, k.b); } for (const i of g.index.array) idx.push(b + i); }
@@ -130,11 +129,12 @@ export class View {
 
   trackMesh(sc, tr) {
     const mat = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: this.u, vertexShader: TRACK_VS, fragmentShader: TRACK_FS }), W = SIDES, ROWS = 21, F = FACET / STEP, p = V();
-    this.chunks = [];
+    this.chunks = []; this.rows = []; this.verts = new Map();
     for (let c = 0; c < tr.n - 1; c += ROWS) {
       // One row per facet, plus extra rows where a ramp or gap needs an exact edge.
       const end = Math.min(c + ROWS, tr.n - 1), at = [], pos = [], idx = [], rows = [];
       for (let i = c; i <= end; i++) if (i === c || i === end || i % F === 0 || tr.lift[i] > 0 || tr.solid[i] !== tr.solid[i - 1] || tr.solid[i] !== tr.solid[i + 1]) rows.push(i);
+      for (const i of rows) if (i !== this.rows.at(-1)) this.rows.push(i);
       rows.forEach((i, r) => {
         for (let w = 0; w <= W; w++) {
           const m = Math.abs(w - 8), u = Math.sign(w - 8) * (m <= 2 ? m / 2 * ROAD : ROAD + (m - 2) / 6 * (tr.half[i] - ROAD)), o = r * (W + 1) + w; tr.place(i * STEP, u, tr.solid[i] ? tr.lift[i] : 0, p); pos.push(p.x, p.y, p.z); at.push(u, i * STEP, tr.curl[i], tr.half[i]);
@@ -203,20 +203,43 @@ export class View {
 
   basis(tr, s, u, h, pos, m) { const { b, c, d } = this.tmp; const f = tr.place(s, u, h, pos, b, c, d); d.crossVectors(b, c); m.makeBasis(c.clone().negate(), b, d); return f; }
 
+  // The exact point on the drawn, faceted track at (s, u), raised by h. Markings laid with this sit flush in the surface.
+  surf(tr, s, u, h, out) {
+    const rows = this.rows, x = Math.max(0, Math.min(tr.n - 1.001, s / STEP)); let lo = 0, hi = rows.length - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (rows[m] <= x) lo = m; else hi = m; }
+    const a = rows[lo], b = rows[hi], t = (x - a) / (b - a), half = tr.half[a] + (tr.half[b] - tr.half[a]) * t;
+    u = half > FULL / 2 - .01 ? wrap(u, FULL) : clamp(u, .05 - half, half - .05);
+    const au = Math.abs(u), q = au < ROAD ? au / ROAD * 2 : 2 + (au - ROAD) / (half - ROAD) * 6, c = 8 + Math.sign(u) * q, w = Math.min(15, Math.floor(c)), fx = c - w;
+    const at = (i, w) => { const k = i * 17 + w; let p = this.verts.get(k); if (!p) { const m = Math.abs(w - 8), v = Math.sign(w - 8) * (m <= 2 ? m / 2 * ROAD : ROAD + (m - 2) / 6 * (tr.half[i] - ROAD)); p = V(); tr.place(i * STEP, v, tr.solid[i] ? tr.lift[i] : 0, p); this.verts.set(k, p); } return p; };
+    const p01 = at(a, w + 1), p10 = at(b, w), o = fx + t <= 1 ? at(a, w) : at(b, w + 1), k = fx + t <= 1 ? [fx, t] : [1 - t, 1 - fx];
+    const e1 = this.se1 ||= V(), e2 = this.se2 ||= V(), n = this.sn ||= V(), f = this.sf ||= V();
+    e1.subVectors(p01, o); e2.subVectors(p10, o); out.copy(o).addScaledVector(e1, k[0]).addScaledVector(e2, k[1]);
+    tr.place(s, u, 1, f); n.crossVectors(e1, e2).normalize(); if (n.dot(f.sub(out)) < 0) n.negate(); return out.addScaledVector(n, h);
+  }
+
   decals(sc, tr, race) {
-    // Stars: one flat shape on the floor, in the colour that stands out most on this line.
-    const g = new THREE.ShapeGeometry(starShape(1.5, .46));
-    const m = this.starMesh = new THREE.InstancedMesh(g, new THREE.MeshBasicMaterial({ color: LINES[race.stage.line].star, side: THREE.DoubleSide, fog: false }), race.stars.length); m.frustumCulled = false;
-    const M4 = new THREE.Matrix4(), pos = V(); race.stars.forEach((o, i) => { this.basis(tr, o.s, o.u, .36, pos, M4); M4.setPosition(pos); m.setMatrixAt(i, M4); o.i = i; }); sc.add(m);
+    const pos = V(), flush = { polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 };
+    // Stars: inlaid in the floor. Each is cut into small triangles that bend with the facets under it,
+    // and stretched along the road like painted markings so it still reads as a star at a low angle.
+    const P = [], I = [], N = 4, tip = i => { const a = i * Math.PI / 5, q = i % 2 ? .69 : 1.5; return [Math.sin(a) * q * 1.08, Math.cos(a) * q * 1.9]; };
+    for (const o of race.stars) {
+      o.i0 = I.length;
+      for (let i = 0; i < 10; i++) {
+        const [ax, ay] = tip(i), [bx, by] = tip(i + 1), b0 = P.length / 3, id = (r, c) => b0 + r * (r + 1) / 2 + c;
+        for (let r = 0; r <= N; r++) for (let c = 0; c <= r; c++) { const p = (r - c) / N, q = c / N; this.surf(tr, o.s + ay * p + by * q, o.u + ax * p + bx * q, .03, pos); P.push(pos.x, pos.y, pos.z); if (r < N) { I.push(id(r, c), id(r + 1, c), id(r + 1, c + 1)); if (c < r) I.push(id(r, c), id(r + 1, c + 1), id(r, c + 1)); } }
+      }
+      o.i1 = I.length;
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(new THREE.BufferAttribute(new Uint32Array(I), 1));
+    const m = this.starMesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: LINES[race.stage.line].star, side: THREE.DoubleSide, fog: false, ...flush })); m.frustumCulled = false; sc.add(m);
     // Boost pads and kicker ramps follow the curve of the floor.
     const strip = (list, len, wid, rise, off, lift) => {
-      const P = [], U = [], I = [], NX = 6, NZ = 4;
-      for (const o of list) { const b = P.length / 3; for (let z = 0; z <= NZ; z++) for (let x = 0; x <= NX; x++) { const s = o.s + off + z / NZ * len; tr.place(s, o.u + (x / NX - .5) * wid, .32 + rise * z / NZ + (lift ? tr.scalar(Math.min(s, o.s + len - .05), {}).lift : 0), pos); P.push(pos.x, pos.y, pos.z); U.push(x / NX, z / NZ); if (x < NX && z < NZ) { const a = b + z * (NX + 1) + x; I.push(a, a + 1, a + NX + 1, a + 1, a + NX + 2, a + NX + 1); } } }
+      const P = [], U = [], I = [], NX = lift ? 6 : 14, NZ = lift ? 4 : 12;
+      for (const o of list) { const b = P.length / 3; for (let z = 0; z <= NZ; z++) for (let x = 0; x <= NX; x++) { const s = o.s + off + z / NZ * len; const u = o.u + (x / NX - .5) * wid; if (lift) tr.place(s, u, .32 + rise * z / NZ + (lift ? tr.scalar(Math.min(s, o.s + len - .05), {}).lift : 0), pos); else this.surf(tr, s, u, .03 + rise * z / NZ, pos); P.push(pos.x, pos.y, pos.z); U.push(x / NX, z / NZ); if (x < NX && z < NZ) { const a = b + z * (NX + 1) + x; I.push(a, a + 1, a + NX + 1, a + 1, a + NX + 2, a + NX + 1); } } }
       const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); q.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); q.setIndex(I); return q;
     };
     const mat = (a, b, sp) => new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { time: this.u.time, a: { value: C(a) }, b: { value: C(b) }, sp: { value: sp } }, vertexShader: 'varying vec2 v; void main(){ v=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'varying vec2 v; uniform vec3 a,b; uniform float time,sp; void main(){ float y=v.y*3.+abs(v.x-.5)*1.6-time*sp; vec3 c=mix(a,b,step(.5,fract(y))); float e=min(min(v.x,1.-v.x)*3.,min(v.y,1.-v.y)*6.); c=mix(b,c,step(.16,e)); gl_FragColor=vec4(c,1.);\n#include <colorspace_fragment>\n}' });
     // Boost pads: a plain glowing yellow plate.
-    const pad = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { time: this.u.time }, vertexShader: 'varying vec2 v; void main(){ v=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'varying vec2 v; uniform float time; void main(){ float e=min(min(v.x,1.-v.x)*6.,min(v.y,1.-v.y)*12.); vec3 c=mix(vec3(1.,.42,.0),vec3(1.,.72+.1*sin(time*9.),.02),step(.35,e)); gl_FragColor=vec4(c,1.);\n#include <colorspace_fragment>\n}' });
+    const pad = new THREE.ShaderMaterial({ side: THREE.DoubleSide, ...flush, uniforms: { time: this.u.time }, vertexShader: 'varying vec2 v; void main(){ v=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'varying vec2 v; uniform float time; void main(){ float e=min(min(v.x,1.-v.x)*6.,min(v.y,1.-v.y)*12.); vec3 c=mix(vec3(1.,.42,.0),vec3(1.,.72+.1*sin(time*9.),.02),step(.35,e)); gl_FragColor=vec4(c,1.);\n#include <colorspace_fragment>\n}' });
     const ramps = tr.toks.filter(o => o.edge).map(o => ({ s: o.edge, u: 0 })), sum = []; for (let x = -8; x <= 8; x += 8) for (let z = 0; z < 4; z++) sum.push(...ramps.map(o => ({ s: o.s - 32 + z * 8, u: x })));
     const lifted = strip(sum, 8, 7.4, 0, 0, true);
     for (const [geo, mt] of [[lifted, mat('#e8e8e8', '#e4371f', 2)], [strip(tr.pads, 12, 6, 0, -6), pad], [strip(tr.kicks, 14, 6.6, 2.2, -14), mat('#e8e8e8', '#e4371f', 0)]]) { const q = new THREE.Mesh(geo, mt); q.frustumCulled = false; sc.add(q); }
@@ -238,7 +261,7 @@ export class View {
   events(ev) {
     const { race } = this, tr = race.track, p = V(), n = V();
     for (const e of ev) {
-      if (e.t === 'star') { const m = this.starMesh, z = new THREE.Matrix4().makeScale(0, 0, 0); const i = race.stars.findIndex(o => o.s === e.s && o.u === e.u); m.setMatrixAt(i, z); m.instanceMatrix.needsUpdate = true; this.burst(e.s, e.u, 5, LINES[race.stage.line].star, 7, .8); }
+      if (e.t === 'star') { const o = race.stars.find(o => o.s === e.s && o.u === e.u), ix = this.starMesh.geometry.index; if (o) { ix.array.fill(0, o.i0, o.i1); ix.addUpdateRange(o.i0, o.i1 - o.i0); ix.needsUpdate = true; } this.burst(e.s, e.u, 5, LINES[race.stage.line].star, 7, .8); }
       if (e.t === 'boom') { this.burst(e.s, e.u, e.big === 2 ? 90 : e.big ? 22 : 16, e.big ? '#ffb03a' : '#ff6a2b', e.big === 2 ? 34 : 20, e.big === 2 ? 2.4 : 1.5); this.shake = Math.max(this.shake, e.big === 2 ? 1.4 : .35); const f = flare('#ffd9a0', e.big === 2 ? 34 : 13); tr.place(e.s, e.u, 1.4, f.position); f.userData.life = .3; this.scene.add(f); (this.flares ||= []).push(f); }
       if (e.t === 'hit') this.burst(e.s, e.u, 3, '#fff3c4', 12, .6);
       if (e.t === 'hurt') { this.shake = 1; this.burst(race.p.s + 3, race.p.u, 14, '#ff6a2b', 14, 1); }
