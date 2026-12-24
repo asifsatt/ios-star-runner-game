@@ -92,7 +92,7 @@ export const STORY = [
   { title: 'Glacier Line is open', text: ['The Rime Warden is scrap, and warm air is moving again behind you.', 'Its memory holds one order, repeated all night: keep everyone out of the Foundry. Whatever Crown is hiding, it starts there.'] },
   { title: 'Foundry Line is open', text: ['The furnaces are not broken. Crown put them out on purpose.', 'A raider crew has been stripping the lines and blaming the machine. They left through the flooded tunnels of the Reef, with a piece of the moon\'s heart.'] },
   { title: 'Reef Line is open', text: ['You have the stolen piece back. It is a regulator, and without it the heart of Ysra is overheating.', 'Crown did not attack the towns. It closed the lines to keep the blast away from them. It no longer knows friend from thief, and it will not let you in.'] },
-  { title: 'Morning on Ysra', text: ['The last Warden falls and you fit the regulator with your own two hands. The heart slows. The lights come on, line by line, all the way back to First Light.', 'Crown sends one message to every station: thank you, rider.', 'The lines still need someone quick. A new daily course opens every morning.'] },
+  { title: 'Morning on Ysra', text: ['The last Warden falls and you fit the regulator with your own two hands. The heart slows. The lights come on, line by line, all the way back to First Light.', 'Crown sends one message to every station: thank you, Boostwave.', 'The lines still need someone quick. A new daily course opens every morning.'] },
 ];
 
 // A half-minute lesson before the first race.
