@@ -150,37 +150,30 @@ export class Track {
     // Things you hit must not sit where the surface is changing or missing.
     const clear = (s, r) => { for (let q = s - r; q <= s + r; q += STEP) { this.scalar(q, f); if (!f.solid || f.lift > 0) return false; } return s < this.length - 60; };
     const star = (s, u) => { if (clear(s, 6)) { this.scalar(s, f); stars.push({ s, u: f.round ? u : clamp(u, -f.half + 2, f.half - 2) }); } };
+    // One smooth line for the whole stage: the fast line plus a slow weave, level through jumps, never drifting faster than DRIFT.
+    const DRIFT = .13, n = this.n, want = new Float32Array(n), wr = rng(4021 + st.i * 61); let ph = wr() * 6.28;
+    for (let i = 0; i < n; i++) { this.scalar(i * STEP, f); ph += STEP / (f.round ? 100 : 88); want[i] = clamp(idealU(f, vref) + Math.sin(ph) * (f.round ? 7 : f.half * .42), 3 - f.half, f.half - 3); }
+    for (const t of this.toks) if (t.type === 'J') for (let i = Math.max(0, (t.s - 70) / STEP | 0); i < Math.min(n, (t.land + 90) / STEP); i++) want[i] = 0;
+    const w = Math.round(44 / STEP), fw = smooth(smooth(want, w), w), bw = fw.slice(), D = DRIFT * STEP;
+    for (let i = 1; i < n; i++) fw[i] = clamp(fw[i], fw[i - 1] - D, fw[i - 1] + D);
+    for (let i = n - 2; i >= 0; i--) bw[i] = clamp(bw[i], bw[i + 1] - D, bw[i + 1] + D);
+    const path = smooth(smooth(fw.map((v, i) => (v + bw[i]) / 2), w), w), line = s => { const x = clamp(s / STEP, 0, n - 1.001), i = x | 0; return path[i] + (path[i + 1] - path[i]) * (x - i); };
     for (const t of this.toks) {
       if (t.tail) continue;
       if (t.type === 'J') {
         for (const du of [0]) pads.push({ s: Math.max(20, t.s - 34), u: du });
-        for (let i = 0; i < 5; i++) star(t.land + 24 + i * 12, 0);
+        for (let i = 0; i < 5; i++) star(t.land + 24 + i * 12, line(t.land + 24 + i * 12));
         continue;
       }
       let s = t.s + 50 + rand() * 30, step = 0;
       const end = t.s + t.len - 40, straight = Math.abs(t.bend) < .001;
       while (s < end) {
-        const roll = rand(), dir = rand() < .5 ? -1 : 1;
-        this.scalar(s, f);
-        if (t.type === 'T') {
-          if (straight && roll < .55) {                       // spiral right round the bore
-            const cnt = 12, turn = 2 * FULL / cnt;
-            for (let i = 0; i < cnt; i++) star(s + i * 13, wrap(dir * i * turn, FULL));
-            s += cnt * 13;
-          } else {                                            // follow the fast line
-            const cnt = 7 + (rand() * 4 | 0), off = straight ? dir * rand() * 8 : 0;
-            for (let i = 0; i < cnt; i++) { this.scalar(s + i * 13, f); star(s + i * 13, idealU(f, vref) + off); }
-            s += cnt * 13;
-          }
-        } else {
-          const cnt = 6 + (rand() * 3 | 0), amp = f.half * .55;
-          for (let i = 0; i < cnt; i++) star(s + i * 13, Math.sin(i / cnt * 6.28) * amp * dir);
-          s += cnt * 13;
-        }
+        const cnt = t.type === 'T' ? 8 + (rand() * 5 | 0) : 6 + (rand() * 4 | 0);
+        for (let i = 0; i < cnt; i++) star(s + i * 13, line(s + i * 13));
+        s += cnt * 13; this.scalar(s, f);
         if ((step++ % 2 === 0 || rand() < .25 * (st.pads || 1)) && clear(s + 14, 12)) {
-          this.scalar(s + 14, f);
-          pads.push({ s: s + 14, u: idealU(f, vref) + (straight ? (rand() - .5) * 10 : 0) });
-          if (st.pads > 1 && clear(s + 50, 12)) { this.scalar(s + 50, f); pads.push({ s: s + 50, u: idealU(f, vref) }); }
+          pads.push({ s: s + 14, u: line(s + 14) });
+          if (st.pads > 1 && clear(s + 50, 12)) { pads.push({ s: s + 50, u: line(s + 50) }); }
         }
         if (t.type === 'O' && straight && rand() < .5 && clear(s + 70, 50)) kicks.push({ s: s + 60, u: (rand() - .5) * 10 });
         s += 50 + rand() * 70;

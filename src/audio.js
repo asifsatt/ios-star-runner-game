@@ -1,9 +1,9 @@
-// Engine and effects are synthesised. Music is one looping track per line plus one for the menus; the
+// Engine and effects are synthesised. Music is a new looping track every three stages plus one for the menus; the
 // generative score below only plays if a track cannot be loaded.
 import { rng } from './track.js';
 // Loop lengths in seconds, from music/prepare.py. Each file has LEAD seconds before the loop starts.
 const LEAD = .3, START = { glacier: 16 },          // glacier opens on a quiet passage, so begin at the beat
-   LOOP = /*LOOPS*/{}, TRACKS = ['glacier', 'foundry', 'reef', 'crown'];
+   LOOP = /*LOOPS*/{}, TRACKS = ['glacier', 'foundry', 'synthwave', 'reef', 'crown', 'slampe', 'raceway'];   // a new one every three stages
 async function bytes(name) {
   const el = document.getElementById('music-' + name);          // packed into the page (app and single-file version)
   if (el) { const s = atob(el.textContent.trim()), b = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i); return b.buffer; }
@@ -66,14 +66,15 @@ export class Sound {
       g.gain.setValueAtTime(0, c.currentTime); g.gain.linearRampToValueAtTime(1.7, c.currentTime + .5); n.connect(g).connect(this.mu); n.start(0, LEAD + (START[name] || 0)); this.cur = { n, g, name };
     } catch { if (this.want === name) this.failed = true; }
   }
-  song(line) {
+  song(line, stage = 0) {
+    this.n = stage;
     const r = rng(9001 + line * 77), scale = [[0, 2, 3, 7, 10], [0, 1, 5, 7, 8], [0, 2, 4, 7, 9], [0, 3, 5, 6, 10]][line];
     const pick = () => scale[r() * 5 | 0];
     this.s = { bpm: [126, 132, 120, 138][line], root: [45, 43, 48, 41][line], prog: [0, 0, scale[2] === 3 ? 3 : -2, scale[3] - 12 + 5 * (line % 2)], bass: Array.from({ length: 16 }, (_, i) => i % 4 === 0 ? 0 : r() < .45 ? pick() : null), arp: Array.from({ length: 32 }, (_, i) => r() < .55 ? pick() + 12 * (1 + (r() * 2 | 0)) : null), kick: Array.from({ length: 16 }, (_, i) => i % 4 === 0 || (i > 9 && r() < .2)), line };
   }
   tick(energy = 1) {
     if (!this.c || !this.on.music || this.c.state !== 'running') return;
-    this.track(energy > .5 ? TRACKS[this.s.line] : 'menu'); if (!this.failed) return; const c = this.c, s = this.s, d = 60 / s.bpm / 4; if (this.next < c.currentTime - .3) this.next = c.currentTime + .05;
+    this.track(energy > .5 ? TRACKS[this.n / 3 | 0] : 'menu'); if (!this.failed) return; const c = this.c, s = this.s, d = 60 / s.bpm / 4; if (this.next < c.currentTime - .3) this.next = c.currentTime + .05;
     while (this.next < c.currentTime + .14) {
       const i = this.i++, t = this.next, b = i % 16, bar = i / 16 | 0, tr = s.prog[(bar >> 1) % 4], hz = n => 440 * 2 ** ((n - 69) / 12); this.next += d;
       if (s.bass[b] !== null) this.tone(hz(s.root - 12 + tr + s.bass[b]), hz(s.root - 12 + tr + s.bass[b]) * .995, d * 1.7, 'sawtooth', .22, t, this.mu);

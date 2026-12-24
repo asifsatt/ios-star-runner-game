@@ -4,6 +4,8 @@ An original arcade tunnel racer for iPhone and iPad: 20 stages, five craft, seve
 
 Flat-shaded polygon look. You start in a bare capsule: upgrades bolt visible parts onto it, and clearing stages 3, 8, 13 and 18 awards new wings.
 
+![Colour schemes](docs/schemes.png)
+
 ![The five craft and their upgrades](docs/ships.png)
 
 ## Run it on an iPhone (needs a Mac with Xcode 15 or later)
@@ -34,7 +36,10 @@ Uses three.js (MIT) and Barlow Condensed (SIL Open Font License).
 ## Music
 All CC0 (public domain) from OpenGameArt, cut into loops by `music/prepare.py`:
 - Menus: [Space City](https://opengameart.org/content/space-city) by MintoDog
-- Glacier Line: [Lost in the Snow Wave](https://opengameart.org/content/lost-in-the-snow-wave) by hatmix
-- Foundry Line: [Cyber Runner](https://opengameart.org/content/cyber-runner-music) by ansimuz
-- Reef Line: [Midnight Drive](https://opengameart.org/content/midnight-drive) by congusbongus
-- Crown Line: [Cool Highway (Remake)](https://opengameart.org/content/cool-highway-remake) by MintoDog
+- Stages 1 to 3: [Lost in the Snow Wave](https://opengameart.org/content/lost-in-the-snow-wave) by hatmix
+- Stages 4 to 6: [Cyber Runner](https://opengameart.org/content/cyber-runner-music) by ansimuz
+- Stages 7 to 9: [Synth Wave](https://opengameart.org/content/synth-wave) by Alex McCulloch (Pro Sensory)
+- Stages 10 to 12: [Midnight Drive](https://opengameart.org/content/midnight-drive) by congusbongus
+- Stages 13 to 15: [Cool Highway (Remake)](https://opengameart.org/content/cool-highway-remake) by MintoDog
+- Stages 16 to 18: [Slampe](https://opengameart.org/content/slampe-synthwave-house) by Fupi
+- Stages 19 and 20: [Pure Raceway](https://opengameart.org/content/pure-raceway) by MintoDog

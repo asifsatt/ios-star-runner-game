@@ -14,9 +14,9 @@ def find(x, bar=0):                     # the best place where the track repeats
     L0 = lag * H; z = m[s + L0 - 4096:s + L0 + n + 4096]
     c = np.fft.irfft(np.fft.rfft(z, 1 << 18) * np.conj(np.fft.rfft(r, 1 << 18)))[:8193]; L = L0 - 4096 + int(c.argmax())
     q = m[s + L:s + L + n]; return s, L, sc, float((q * r).sum() / np.sqrt((q * q).sum() * (r * r).sum()))
-for n in ['menu', 'glacier', 'foundry', 'reef', 'crown']:
+for n in ['menu', 'glacier', 'foundry', 'synthwave', 'reef', 'crown', 'slampe', 'raceway']:
     x = load(n)
-    if n in ('glacier', 'reef'):
+    if n in ('glacier', 'reef', 'synthwave', 'slampe'):
         s, L, a, b = find(x, 2. if n == 'glacier' else 0); X = int(.06 * SR); y = x[s:s + L].copy(); f = np.linspace(0, 1, X)[:, None]; y[:X] = x[s + L:s + L + X] * (1 - f) + y[:X] * f; print(n, 'loop from', round(s / SR, 2), 'match', round(a, 3), round(b, 3))
     else: y = x
     z = np.concatenate([y[-P:], y, y[:P]]); sp.run(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ac', '2', '-ar', str(SR), '-i', '-', '-af', 'volume=-3dB', '-c:a', 'libmp3lame', '-b:a', '80k', '-map_metadata', '-1', f'{out}/{n}.mp3'], input=z.astype(np.float32).tobytes(), check=True)

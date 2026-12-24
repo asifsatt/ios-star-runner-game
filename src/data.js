@@ -5,15 +5,37 @@
 // `tunnel` is the exact share of the stage that is tunnel; open lengths are scaled to hit it.
 
 export const LINES = [
-  { name: 'Glacier Line', color: '#19a7b8', star: '#b8ff00', ink: '#ffffff', boss: 'Rime Warden',
-    pal: { base: '#1b2b2e', panel: '#5d7f7d', light: '#8c5350', fog: '#1d3033', skyLo: '#4d7072', skyHi: '#0a1418', glow: '#8c5350', rock: '#4c6466' } },
-  { name: 'Foundry Line', color: '#e4572e', star: '#00f0ff', ink: '#ffffff', boss: 'Slag Warden',
-    pal: { base: '#26091a', panel: '#a3200f', light: '#8a5a42', fog: '#2b0d16', skyLo: '#8a2a14', skyHi: '#14060f', glow: '#c4522a', rock: '#4a1f1c' } },
-  { name: 'Reef Line', color: '#c2417c', star: '#ff2fd0', ink: '#ffffff', boss: 'Polyp Warden',
-    pal: { base: '#1d2a12', panel: '#567a3a', light: '#77785a', fog: '#1f2d16', skyLo: '#56733c', skyHi: '#0c140a', glow: '#a8a070', rock: '#42552e' } },
-  { name: 'Crown Line', color: '#5b4bb5', star: '#2dff8a', ink: '#ffffff', boss: 'Crown Warden',
-    pal: { base: '#07040d', panel: '#150a1e', light: '#c24fbf', fog: '#0a0612', skyLo: '#1c2a55', skyHi: '#030208', glow: '#4f9cff', rock: '#2a1c3c' } },
+  { name: 'Glacier Line', color: '#19a7b8', ink: '#ffffff', boss: 'Rime Warden' },
+  { name: 'Foundry Line', color: '#e4572e', ink: '#ffffff', boss: 'Slag Warden' },
+  { name: 'Reef Line', color: '#c2417c', ink: '#ffffff', boss: 'Polyp Warden' },
+  { name: 'Crown Line', color: '#5b4bb5', ink: '#ffffff', boss: 'Crown Warden' },
 ];
+
+// One colour scheme per stage: [tunnel wall, tunnel ring (grid lines on the Crown Line), horizon, stars]. Stars are picked to clash.
+const SCHEMES = [
+  ['#5d7f7d', '#8c5350', '#4d7072', '#b8ff00'],   // First Light: slate and maroon
+  ['#2f5f9e', '#8d9fb8', '#3a6296', '#ff5ad6'],   // Blue Vein: cobalt and silver
+  ['#8ab2bd', '#3d6780', '#7ea4b2', '#ff2f6e'],   // Icefall: pale ice and deep water
+  ['#4b4fa3', '#8a6aa0', '#474a8c', '#9dff1f'],   // The Corkscrew: indigo and lilac
+  ['#2c8a76', '#b3a88c', '#3b8573', '#ff3fd0'],   // Rime Gate: jade and sand
+  ['#a3200f', '#8a5a42', '#8a2a14', '#00f0ff'],   // Ember Yard: red and brown
+  ['#bd5a16', '#4c4040', '#a04a18', '#35dcff'],   // Slag Run: burnt orange and iron
+  ['#6d737a', '#9c2018', '#5f4648', '#7dff2f'],   // Hammerfall: steel and red
+  ['#9c5c3a', '#2c6e6b', '#7c4a34', '#66ffcf'],   // Flue Eleven: copper and verdigris
+  ['#8c0f2c', '#b87c2c', '#6e1428', '#3fe0ff'],   // The Crucible: crimson and brass
+  ['#567a3a', '#77785a', '#56733c', '#ff2fd0'],   // Tidewater: green and olive
+  ['#c6614f', '#6f3b5c', '#a85a50', '#3dffe0'],   // Coral Throat: coral and plum
+  ['#5c3180', '#a3713e', '#4e2f6c', '#8dff2f'],   // Lantern Drop: violet and lamp brown
+  ['#ab3f7a', '#3f6280', '#7c3a66', '#b8ff2f'],   // Anemone: pink and slate blue
+  ['#1f4d70', '#3f8060', '#27506a', '#ff5fd0'],   // The Undertow: navy and kelp
+  ['#19130c', '#e8d6a6', '#5a4632', '#3fd0ff'],   // Ivory Steps: ivory grid
+  ['#150a1e', '#c24fbf', '#1c2a55', '#2dff8a'],   // Gilded Bore: magenta grid
+  ['#06161a', '#2fc4d8', '#0f4a58', '#ff4fc0'],   // Halo Break: cyan grid
+  ['#1c0708', '#e8402f', '#5c121a', '#4fffe0'],   // Terminal Velocity: red grid
+  ['#0d0b22', '#7a7cff', '#3b2272', '#b8ff2f'],   // Crown Station: violet grid
+];
+const mix = (a, b, k) => '#' + [1, 3, 5].map(i => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - k) + parseInt(b.slice(i, i + 2), 16) * k).toString(16).padStart(2, '0')).join('');
+const scheme = ([panel, light, skyLo, star]) => ({ star, pal: { panel, light, skyLo, base: mix(panel, '#08060c', .74), fog: mix(skyLo, '#08060c', .66), skyHi: mix(skyLo, '#04050a', .88), glow: light, rock: mix(skyLo, '#15161c', .32) } });
 
 export const STAGES = [
   { name: 'First Light', tip: 'Drag to steer. Bends push you up the wall: ride it, that is the fast line.', tunnel: .56, drones: .35, mix: 'd', r: 'O3 T5 T5l1 T3 O4 T6r1 T4 O2 J1 O3 T6l2 T4 O3' },
@@ -39,7 +61,7 @@ export const STAGES = [
   { name: 'Halo Break', tip: 'The widest gap on the network is ahead.', tunnel: .54, drones: 1, mix: 'wggr', shut: .8, rotor: .8, r: 'O3 T6r4 J4 O4 T6l4d H5r3 J5 O4 T6r3 T6l4 J4 O3' },
   { name: 'Terminal Velocity', tip: 'More boost pads than anywhere else. Good luck steering.', tunnel: .64, drones: 1.1, mix: 'wggrr', shut: .8, rotor: .9, pads: 2, r: 'O3 T7d T6l4 T6r4 O4l3 J4 O3 T7l4 T6r4 H5l3 T7r3 O3' },
   { name: 'Crown Station', tip: 'End of the line.', tunnel: .6, drones: 1.1, mix: 'wggrr', shut: .9, rotor: 1, boss: 1, r: 'O3 T6l4 T6r4 J4 O3 T7l4d H5r3 J5 O4 T7r4 T6l3 J3 O3 T10l1 T9r1 O4' },
-].map((s, i) => ({ ...s, i, line: (i / 5) | 0, no: i % 5 + 1 }));
+].map((s, i) => ({ ...s, i, line: (i / 5) | 0, no: i % 5 + 1, ...scheme(SCHEMES[i]) }));
 
 // `earn`: clearing this stage number awards the craft free. Stars buy it sooner.
 export const CRAFT = [

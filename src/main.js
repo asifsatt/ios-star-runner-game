@@ -25,11 +25,12 @@ function show(id) {
   $$('[data-bank]').forEach(e => { e.innerHTML = starSVG + save.bank; });
   if (id === 'title') attract(); if (id === 'map') drawMap(); if (id === 'hangar') drawHangar(); if (id === 'settings') drawSettings();
 }
-function attract() { if (demo && race?.state === 'race') return; demo = true; const pick = [0, 5, 10, 15][Math.random() * 4 | 0]; race = new Race(STAGES[pick], craftStats(CRAFT[4], fresh.up)); race.count = 0; { const t = race.track.toks.find(t => t.type === 'T' && t.s > 300); for (let k = 0; k < 4000 && race.p.s < t.s + 120; k++) race.step(1 / 90, autopilot(race)); race.ev = []; } view.load(race, CRAFT[4].id); }
+function attract() { if (demo && race?.state === 'race') return; demo = true; const pick = Math.random() * 20 | 0; race = new Race(STAGES[pick], craftStats(CRAFT[4], fresh.up)); race.count = 0; { const t = race.track.toks.find(t => t.type === 'T' && t.s > 300); for (let k = 0; k < 4000 && race.p.s < t.s + 120; k++) race.step(1 / 90, autopilot(race)); race.ev = []; } view.load(race, CRAFT[4].id); }
 
+const shade = h => `color-mix(in srgb, ${h} 55%, #0a0c10)`;
 function drawMap() {
-  $('#net').innerHTML = LINES.map((l, li) => `<div class="ln" style="--c:${l.color}"><b>${l.name}</b>${STAGES.filter(s => s.line === li).map(s => `<button class="stn ${s.i >= save.open ? 'lock' : ''} ${s.boss ? 'boss' : ''} m${save.best[s.i]?.medal || 0} ${s.i === sel ? 'sel' : ''}" data-s="${s.i}" ${s.i >= save.open ? 'disabled' : ''}><i>${s.i + 1}</i>${s.name}</button>`).join('')}</div>`).join('');
-  const s = STAGES[sel], b = save.best[sel], e = $('#info'); e.style.setProperty('--line', LINES[s.line].color);
+  $('#net').innerHTML = LINES.map((l, li) => `<div class="ln" style="--c:${l.color}"><b>${l.name}</b>${STAGES.filter(s => s.line === li).map(s => `<button class="stn ${s.i >= save.open ? 'lock' : ''} ${s.boss ? 'boss' : ''} m${save.best[s.i]?.medal || 0} ${s.i === sel ? 'sel' : ''}" style="--c:${s.pal.panel};--c2:${s.pal.light};--gem:${s.star}" data-s="${s.i}" ${s.i >= save.open ? 'disabled' : ''}><i>${s.i + 1}</i>${s.name}</button>`).join('')}</div>`).join('');
+  const s = STAGES[sel], b = save.best[sel], e = $('#info'); for (const [k, v] of [['--line', shade(s.pal.panel)], ['--c', s.pal.panel], ['--c2', s.pal.light], ['--gem', s.star]]) e.style.setProperty(k, v);
   $('#info h2').textContent = s.name; $('#info p').textContent = s.tip;
   $('#info small').textContent = `${Math.round(s.tunnel * 100)}% tunnel. ` + (b ? `Best ${b.time.toFixed(1)}s, ${['', 'bronze', 'silver', 'gold'][b.medal]}` : 'Not finished yet') + `. Flying ${craftOf(save.craft).name}.`;
 }
@@ -57,8 +58,8 @@ const ui = () => { snd.start(); snd.play({ t: 'ui' }); haptic('light'); };
 $$('[data-go]').forEach(b => b.addEventListener('click', () => { ui(); show(b.dataset.go); }));
 
 function start(i) {
-  sel = i; demo = false; paused = false; overT = 0; race = new Race(STAGES[i], stats()); view.load(race, save.craft, save.up); snd.start(); snd.song(STAGES[i].line);
-  document.documentElement.style.setProperty('--line', LINES[STAGES[i].line].color); $('#hud').style.setProperty('--gem', LINES[STAGES[i].line].star);
+  sel = i; demo = false; paused = false; overT = 0; race = new Race(STAGES[i], stats()); view.load(race, save.craft, save.up); snd.start(); snd.song(STAGES[i].line, i);
+  document.documentElement.style.setProperty('--line', LINES[STAGES[i].line].color); $('#hud').style.setProperty('--gem', STAGES[i].star);
   Object.assign(inp, { steer: 0, fire: false, pulse: false }); touch.clear(); steerId = null; show('race'); say(STAGES[i].name, STAGES[i].tip, 2.6); hud(true);
 }
 $('#go').onclick = () => { ui(); start(sel); };

@@ -1,6 +1,5 @@
 // Three.js view of a race, plus the hangar turntable.
 import * as THREE from 'three';
-import { LINES } from './data.js';
 import { STEP, R, FULL, ROAD, wrap, rng } from './track.js';
 import { CONVERGE } from './sim.js';
 import { buildCraft, buildDrone, flare, dotTexture } from './models.js';
@@ -96,7 +95,7 @@ export class View {
   flame(m, k) { for (const j of m.userData.jets) { j.scale.set(1, k * (.8 + Math.random() * .35), 1); j.position.z = j.userData.z ?? (j.userData.z = j.position.z); } for (const f of m.userData.eng) f.material.opacity = Math.min(1, .5 + k * .35); }
 
   load(race, craft, up) {
-    this.free(); this.race = race; const st = race.stage, tr = race.track, L = LINES[st.line], p = L.pal;
+    this.free(); this.race = race; const st = race.stage, tr = race.track, p = st.pal;
     const sc = this.scene = new THREE.Scene(); sc.fog = new THREE.FogExp2(p.fog, .0027); this.style = st.line;
     sc.add(new THREE.HemisphereLight('#ffffff', '#5a5f66', 2.2)); const dl = new THREE.DirectionalLight('#fff', 1.8); dl.position.set(.4, 1, .5); sc.add(dl);
     this.u = { time: { value: 0 }, player: { value: 0 }, style: { value: st.line }, base: { value: C(p.base) }, panel: { value: C(p.panel) }, light: { value: C(p.light) }, fog: { value: C(p.fog) } };
@@ -230,7 +229,7 @@ export class View {
       o.i1 = I.length;
     }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(new THREE.BufferAttribute(new Uint32Array(I), 1));
-    const m = this.starMesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: LINES[race.stage.line].star, side: THREE.DoubleSide, fog: false, ...flush })); m.frustumCulled = false; sc.add(m);
+    const m = this.starMesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: race.stage.star, side: THREE.DoubleSide, fog: false, ...flush })); m.frustumCulled = false; sc.add(m);
     // Boost pads and kicker ramps follow the curve of the floor.
     const strip = (list, len, wid, rise, off, lift) => {
       const P = [], U = [], I = [], NX = lift ? 6 : 14, NZ = lift ? 4 : 12;
@@ -261,7 +260,7 @@ export class View {
   events(ev) {
     const { race } = this, tr = race.track, p = V(), n = V();
     for (const e of ev) {
-      if (e.t === 'star') { const o = race.stars.find(o => o.s === e.s && o.u === e.u), ix = this.starMesh.geometry.index; if (o) { ix.array.fill(0, o.i0, o.i1); ix.addUpdateRange(o.i0, o.i1 - o.i0); ix.needsUpdate = true; } this.burst(e.s, e.u, 5, LINES[race.stage.line].star, 7, .8); }
+      if (e.t === 'star') { const o = race.stars.find(o => o.s === e.s && o.u === e.u), ix = this.starMesh.geometry.index; if (o) { ix.array.fill(0, o.i0, o.i1); ix.addUpdateRange(o.i0, o.i1 - o.i0); ix.needsUpdate = true; } this.burst(e.s, e.u, 5, race.stage.star, 7, .8); }
       if (e.t === 'boom') { this.burst(e.s, e.u, e.big === 2 ? 90 : e.big ? 22 : 16, e.big ? '#ffb03a' : '#ff6a2b', e.big === 2 ? 34 : 20, e.big === 2 ? 2.4 : 1.5); this.shake = Math.max(this.shake, e.big === 2 ? 1.4 : .35); const f = flare('#ffd9a0', e.big === 2 ? 34 : 13); tr.place(e.s, e.u, 1.4, f.position); f.userData.life = .3; this.scene.add(f); (this.flares ||= []).push(f); }
       if (e.t === 'hit') this.burst(e.s, e.u, 3, '#fff3c4', 12, .6);
       if (e.t === 'hurt') { this.shake = 1; this.burst(race.p.s + 3, race.p.u, 14, '#ff6a2b', 14, 1); }
