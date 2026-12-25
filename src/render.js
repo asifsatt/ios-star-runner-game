@@ -123,7 +123,11 @@ export class View {
     this.bolts = inst(new THREE.OctahedronGeometry(.75), new THREE.MeshBasicMaterial({ color: '#ff2f55', fog: false }), 40);
     this.halo = inst(new THREE.OctahedronGeometry(1.2), add('#ff2f55', .4), 40);
     this.bits = inst(new THREE.TetrahedronGeometry(.34), new THREE.MeshBasicMaterial({ color: '#fff' }), 260); this.bits.setColorAt(0, C('#fff')); this.parts = [];
-    this.mines = inst(new THREE.CylinderGeometry(1.7, 2.2, .5, 6), new THREE.MeshBasicMaterial({ color: '#ff5a1f', fog: false }), 30);
+    this.mines = inst(new THREE.CylinderGeometry(1.5, 2.4, 1, 7), new THREE.MeshBasicMaterial({ color: '#ff4a12', fog: false }), 30);
+    // Burning slag and raider mines: a hot lump as wide as it hurts, a tall flame, and dashes on the road in front of it.
+    this.fire = inst(new THREE.ConeGeometry(1.5, 3.4, 6).translate(0, 1.7, 0), new THREE.MeshBasicMaterial({ color: '#ffd23a', fog: false }), 30);
+    this.core = inst(new THREE.ConeGeometry(.8, 2.1, 5).translate(0, 1.4, -.9), new THREE.MeshBasicMaterial({ color: '#ffffff', fog: false }), 30);
+    this.warn = inst(new THREE.PlaneGeometry(3.8, 2).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ff3b1f', transparent: true, opacity: .85, depthWrite: false, fog: false, side: THREE.DoubleSide }), 150);
     this.skips = inst(new THREE.CylinderGeometry(1, 1.3, .5, 8), new THREE.MeshBasicMaterial({ color: '#5dffb0', fog: false }), 12);
     this.marks = inst(new THREE.RingGeometry(1.9, 2.7, 8).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ff2f55', fog: false, side: THREE.DoubleSide }), 12);
     this.ray = inst(beam(.5), new THREE.MeshBasicMaterial({ color: '#ff4fd8', transparent: true, opacity: .85, fog: false, depthWrite: false }), 16);
@@ -386,7 +390,8 @@ export class View {
     tr.rotors.forEach((o, i) => { const g = this.rot[i]; g.visible = o.s > p.s - 20 && o.s < p.s + 700; g.userData.b.rotation.z = o.ph + o.spd * race.clock; });
 
     const put = (im, list, sc) => { let n = 0; for (const b of list) { if (n >= im.instanceMatrix.count) break; this.basis(tr, b.s, b.u, b.h, a, m); m.setPosition(a); if (sc) m.scale(tmp.e.setScalar(sc)); im.setMatrixAt(n++, m); } im.count = n; im.instanceMatrix.needsUpdate = true; };
-    put(this.mines, race.mines); put(this.marks, race.enemies.filter(e => e.kind === 'm' && e.h > 1.3).map(e => ({ s: e.s, u: e.u, h: .3 })));
+    { const F = this.lf ||= {}, at = (o, d, h) => ({ s: o.s - d, u: o.u, h: tr.scalar(Math.max(0, o.s - d), F).lift + h }), hot = race.mines.filter(o => !o.gone && o.s > p.s - 8);
+      put(this.mines, hot.map(o => at(o, 0, .5))); put(this.fire, hot.map(o => at(o, 0, .5)), 1 + .16 * Math.sin(this.t * 23)); put(this.core, hot.map(o => at(o, 0, .5)), 1 + .16 * Math.sin(this.t * 31)); put(this.warn, hot.flatMap(o => [5, 9, 13, 17, 21].filter(d => o.s - d > p.s + 3).map(d => at(o, d, .12)))); } put(this.marks, race.enemies.filter(e => e.kind === 'm' && e.h > 1.3).map(e => ({ s: e.s, u: e.u, h: .3 })));
     // Rivals, the ghost of your best run, loose panels and the Crown Warden's beam.
     race.rivals.forEach((r, i) => { const g = this.pack[i]; g.visible = r.s > p.s - 25 && r.s < p.s + 420; if (!g.visible) return; this.basis(tr, r.s, r.u, r.h + .95, a, m); g.position.copy(a); g.quaternion.setFromRotationMatrix(m); if (r.stun > 0) g.rotateZ(Math.sin(this.t * 24) * .3); this.flame(g, r.stun > 0 ? .2 : 1); });
     if (this.ghost) { const L = this.trail, x = race.clock / .2, i = x | 0, A = L[i], B = L[i + 1]; this.ghost.visible = !!B && race.state === 'race' && A[0] > p.s - 12 && A[0] < p.s + 400 && Math.abs(A[0] - p.s) > 3; if (this.ghost.visible) { const t = x - i, h = tr.scalar(A[0], {}).half; this.basis(tr, A[0] + (B[0] - A[0]) * t, A[1] + wrap(B[1] - A[1], h) * t, A[2] + (B[2] - A[2]) * t + .95, a, m); this.ghost.position.copy(a); this.ghost.quaternion.setFromRotationMatrix(m); } }

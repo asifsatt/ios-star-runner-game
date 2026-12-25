@@ -14,7 +14,7 @@ export const DRONES = {
 };
 // How enemy ships fly: they close at `close`, hold `hold` metres ahead for `stay` seconds so you can shoot, then break away or, if `drop` is set, fall back at you that fast.
 export const FLY = { d: { hold: 42, stay: 5 }, w: { hold: 46, stay: 5.5 }, g: { hold: 52, stay: 7 }, s: { hold: 40, stay: 3, drop: 14 }, r: { hold: 78, stay: 1, drop: 30 } }, CLOSE = 55;
-export const BOLT = 32, SLAG = 30, STAND = 54;      // how fast shots and slag close on you, and how far ahead a Warden holds: about 1.7 seconds to dodge
+export const BOLT = 26, SLAG = 22, STAND = 54;      // how fast shots and slag close on you, and how far ahead a Warden holds: about 2 seconds to dodge a shot and 2.4 for slag
 export const PUSH = 72, TOUCH = 3.1;      // the most a bend can throw you sideways (always less than the thrusters), and how close counts as touching a star
 export const refSpeed = i => 84 + i * 1.8;
 
@@ -257,7 +257,7 @@ export class Race {
       if (e.kind === 'C') {
         // The raider runs a little slower than you until you are on its tail, then matches you and drops mines.
         e.flee = Math.max(0, (e.flee || 0) - dt); if (e.flee) v = p.v + 70; else if (ds < 55) v = p.v + (46 - ds) * 1.5; else v = Math.min(k.speed * st.speed, p.v - 18); const want = track.line(e.s) + Math.sin(e.t * .9) * 4.5; e.u += clamp(this.du(want, e.u, f), -1, 1) * 9 * dt;
-        e.cd -= dt; if (ds < 70 && e.cd <= 0 && f.solid) { e.cd = 2.2 - this.stage.i * .05; this.mines.push({ s: e.s - 2, u: e.u, t: 0 }); this.emit('bolt'); }
+        e.cd -= dt; if (ds < 70 && e.cd <= 0 && f.solid) { e.cd = 2.2 - this.stage.i * .05; this.mines.push({ s: e.s - 2, u: e.u, h: 0, t: 0 }); this.emit('bolt'); }
         e.h = f.solid ? 1.3 + f.lift : 5; if (e.s > track.length) { this.fail('away'); return; }
       }
       if (e.kind === 'w') e.u = e.u0 + Math.sin(e.t * 2) * 7;
@@ -313,7 +313,7 @@ export class Race {
         if (e.cd < .7 && !e.aim) { e.aim = true; e.open = 1.7; } if (e.cd <= 0) { e.cd = 2.3; e.aim = false; if (live) this.volley(e, 3, f); }
       } else if (e.type === 1) {          // Slag: lays burning slag, vents swap sides
         if ((e.swap = (e.swap ?? 2.6) - dt) <= 0) { e.swap = 2.6; e.side = -e.side; } e.open = 1;
-        if (e.cd <= 0) { e.cd = 1.7; if (live && f.solid) { for (const d of [-6.5, 6.5]) this.mines.push({ s: e.s - 2, u: f.round ? wrap(e.u + d, f.half) : clamp(e.u + d, 2 - f.half, f.half - 2), t: 0 }); this.emit('bolt'); } }
+        if (e.cd <= 0) { e.cd = 1.7; if (live && f.solid) { for (const d of [-6.5, 6.5]) this.mines.push({ s: e.s - 2, u: f.round ? wrap(e.u + d, f.half) : clamp(e.u + d, 2 - f.half, f.half - 2), h: 0, t: 0 }); this.emit('bolt'); } }
       } else if (e.type === 2) {          // Polyp: three pods shield it, and it grows them back
         const pods = this.enemies.filter(o => o.kind === 'p' && !o.dead).length;
         if (!pods && (e.grow = (e.grow ?? 0) - dt) <= 0) { e.grow = 6.5; for (let k = 0; k < 3; k++) this.enemies.push({ kind: 'p', k, s: e.s, u: e.u, hp: DRONES.p.hp, max: 5, t: 0, cd: 0, flash: 0, h: 2 }); }
@@ -374,7 +374,7 @@ export function autopilot(race, skill = 1) {
     let b = null; for (let i = 0; i < o.n; i++) { const u = wrap(mid + i * seg * R, f.half); if (b === null || Math.abs(race.du(u, p.u, f)) < Math.abs(race.du(b, p.u, f))) b = u; } target = b; break;
   }
   for (const r of race.rivals) if (r.s > p.s && r.s < p.s + 110) { fire = true; if (r.s < p.s + 16) dodge(r, 4); }
-  for (const m of race.mines) if (m.s > p.s && m.s < p.s + 45) dodge(m, 4);
+  for (const m of race.mines) if (m.s > p.s && m.s < p.s + 40) dodge(m, 4);
   const w = race.boss; if (w && !w.dead && race.bolts.length === 0) { fire = true; if (w.type === 1) target = w.u + w.side * 3.1; }
   if (race.beam && race.du(p.u, race.beam.u, f) * race.beam.dir > -1) target = race.beam.u - race.beam.dir * 5;
   if (k && f.med > 0) target = side * clamp(target * side, f.med + 2, f.half - 1.5);
