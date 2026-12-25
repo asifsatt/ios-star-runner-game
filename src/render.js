@@ -124,7 +124,7 @@ export class View {
     this.halo = inst(new THREE.OctahedronGeometry(1.2), add('#ff2f55', .4), 40);
     this.bits = inst(new THREE.TetrahedronGeometry(.34), new THREE.MeshBasicMaterial({ color: '#fff' }), 260); this.bits.setColorAt(0, C('#fff')); this.parts = [];
     this.mines = inst(new THREE.CylinderGeometry(1.5, 2.4, 1, 7), new THREE.MeshBasicMaterial({ color: '#ff4a12', fog: false }), 30);
-    // Burning slag and raider mines: a hot lump as wide as it hurts, a tall flame, and dashes on the road in front of it.
+    // Burning slag: a hot lump as wide as it hurts, a tall flame, and dashes on the road in front of it.
     this.fire = inst(new THREE.ConeGeometry(1.5, 3.4, 6).translate(0, 1.7, 0), new THREE.MeshBasicMaterial({ color: '#ffd23a', fog: false }), 30);
     this.core = inst(new THREE.ConeGeometry(.8, 2.1, 5).translate(0, 1.4, -.9), new THREE.MeshBasicMaterial({ color: '#ffffff', fog: false }), 30);
     this.warn = inst(new THREE.PlaneGeometry(3.8, 2).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ff3b1f', transparent: true, opacity: .85, depthWrite: false, fog: false, side: THREE.DoubleSide }), 150);

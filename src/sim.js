@@ -211,12 +211,12 @@ export class Race {
   damage(e, d, u) {
     if (e.dead || e.flee > 0) return; if (e.kind === 'B') { const m = u === undefined ? 1 : guard(e, u, this); d *= m; e.weak = m > 1; } e.hp -= d; e.flash = .1;
     // The raider breaks away twice before it can be brought down.
-    if (e.kind === 'C' && e.lives && e.hp <= e.max * e.lives / 3) { e.hp = e.max * e.lives / 3; e.lives--; e.flee = 4 - this.help * .8; this.mines.length = 0; this.emit('flee', { s: e.s, u: e.u }); return; }
+    if (e.kind === 'C' && e.lives && e.hp <= e.max * e.lives / 3) { e.hp = e.max * e.lives / 3; e.lives--; e.flee = 4 - this.help * .8; this.emit('flee', { s: e.s, u: e.u }); return; }
     if (e.hp <= 0) {
       e.dead = true; const k = DRONES[e.kind]; this.kills++; this.bonus += k.stars; this.p.pulse = Math.min(1, this.p.pulse + .03 * this.st.charge);
       this.emit('boom', { s: e.s, u: e.u, big: 'BC'.includes(e.kind) ? 2 : 1, stars: k.stars });
       if (e.kind === 'B') { this.bolts.length = this.mines.length = 0; this.beam = null; this.beat = 2.6; this.fight = e.t; this.p.inv = 9; for (const o of this.enemies) if (o.kind === 'p') o.dead = true; this.emit('boss'); }
-      if (e.kind === 'C') { this.mines.length = 0; this.caught = this.p.s / this.track.length; this.state = 'done'; this.emit('caught'); this.emit('done'); }
+      if (e.kind === 'C') { this.caught = this.p.s / this.track.length; this.state = 'done'; this.emit('caught'); this.emit('done'); }
     } else this.emit('hit', { s: e.s, u: e.u });
   }
 
@@ -255,9 +255,8 @@ export class Race {
         if (e.off && ds > 240) e.gone = true;
       }
       if (e.kind === 'C') {
-        // The raider runs a little slower than you until you are on its tail, then matches you and drops mines.
+        // The raider runs a little slower than you until you are on its tail, then matches you.
         e.flee = Math.max(0, (e.flee || 0) - dt); if (e.flee) v = p.v + 70; else if (ds < 55) v = p.v + (46 - ds) * 1.5; else v = Math.min(k.speed * st.speed, p.v - 18); const want = track.line(e.s) + Math.sin(e.t * .9) * 4.5; e.u += clamp(this.du(want, e.u, f), -1, 1) * 9 * dt;
-        e.cd -= dt; if (ds < 70 && e.cd <= 0 && f.solid) { e.cd = 2.2 - this.stage.i * .05; this.mines.push({ s: e.s - 2, u: e.u, h: 0, t: 0 }); this.emit('bolt'); }
         e.h = f.solid ? 1.3 + f.lift : 5; if (e.s > track.length) { this.fail('away'); return; }
       }
       if (e.kind === 'w') e.u = e.u0 + Math.sin(e.t * 2) * 7;
