@@ -179,7 +179,7 @@ const TIPS = id => { const keys = document.body.classList.contains('keys') || !m
   wall: ['Ride the wall', 'Bends push you up the side. That is the fast line.'],
   jump: ['Ramp ahead', 'Hit the yellow boost pad to fly further.'],
   fork: ['Pick a lane', 'One side has all the stars. The other has boost pads.'],
-  pulse: ['Pulse is ready', keys ? 'Press Shift to clear everything ahead.' : 'Tap Pulse to clear everything ahead.'],
+  pulse: ['Pulse is ready', keys ? 'Press Shift to blast everything close ahead.' : 'Tap Pulse to blast everything close ahead.'],
 }[id]; };
 const HITS = w => ({ bolt: race.boss ? ['Hit by an ice bolt', 'Hit', 'Hit by a spine', 'Hit by a crown bolt'][race.stage.line] : 'You were shot', slag: race.boss ? 'Hit by burning slag' : 'Hit a mine', beam: 'Hit by the beam', warden: 'You hit the Warden', wall: 'You hit a wall', blade: 'Hit by the blade', rock: 'Hit a boulder', ship: 'You hit a ship' }[w] || 'Hit');
 function react(ev) {

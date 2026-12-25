@@ -143,6 +143,6 @@ export function craftStats(craft, up) {
     guns: craft.guns, muzzle: craft.muzzle, rate: 4.5 + .7 * up.cannon, dmg: 1 + .2 * up.cannon + .15 * (craft.guns - 1),
     shield: craft.shield + up.hull, boost: 1.3 + .25 * up.boost,
     fan: up.cannon >= 2, pierce: up.cannon >= 4,
-    seek: Math.ceil((up.seeker || 0) / 2), seekCd: 3.2 - .35 * (up.seeker || 0), charge: 1 + .15 * (up.pulse || 0), reach: 260 + 25 * (up.pulse || 0),
+    seek: Math.ceil((up.seeker || 0) / 2), seekCd: 3.2 - .35 * (up.seeker || 0), charge: 1 + .15 * (up.pulse || 0), reach: 130 + 13 * (up.pulse || 0),
   };
 }

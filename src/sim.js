@@ -141,7 +141,7 @@ export class Race {
       for (const o of this.stars) if (!o.got && o.s > s0 - 1.5 && o.s <= p.s + 1.5 && Math.abs(this.du(p.u, o.u, g)) < TOUCH) {
         o.got = true; this.gotStars++; const m = this.mult; this.chain++; this.best = Math.max(this.best, this.chain); this.score += this.mult + (o.fork ? 1 : 0); if (this.mult > m) this.emit('chain', { n: this.mult });
         if ((this.goal === 'survive' && this.chain % 30 === 0 || this.boss && this.chain % 20 === 0) && p.shield < st.shield) { p.shield++; this.repairs++; this.emit('mend'); }
-        p.pulse = Math.min(1, p.pulse + .035 * st.charge); this.emit('star', { s: o.s, u: o.u });
+        p.pulse = Math.min(1, p.pulse + .011 * st.charge); this.emit('star', { s: o.s, u: o.u });
       }
       for (const o of track.pads) if (o.s + 6 > s0 && o.s - 6 <= p.s && Math.abs(this.du(p.u, o.u, g)) < 3.6) {
         if (p.boost < st.boost - .3) this.emit('boost'); p.boost = st.boost;
@@ -178,7 +178,7 @@ export class Race {
     }
     if (inp.pulse && p.pulse >= 1) {
       p.pulse = 0; this.emit('pulse'); this.bolts.length = 0;
-      for (const e of this.enemies) if (e.s > p.s - 10 && e.s < p.s + st.reach + 60) this.damage(e, 14);
+      for (const e of this.enemies) if (e.s > p.s - 10 && e.s < p.s + st.reach) this.damage(e, 14);
       for (const o of this.shutters) if (o.hp > 0 && o.s > p.s && o.s < p.s + st.reach) { o.hp = 0; this.emit('boom', { s: o.s, u: o.u, big: 0 }); }
     }
     for (const m of this.mines) if (!m.gone && m.s > s0 - 1 && m.s <= p.s + 1.2 && p.h < 1.4 && Math.abs(this.du(p.u, m.u, g)) < 2.4) { m.gone = true; this.hurt('slag', m); }
@@ -213,7 +213,7 @@ export class Race {
     // The raider breaks away twice before it can be brought down.
     if (e.kind === 'C' && e.lives && e.hp <= e.max * e.lives / 3) { e.hp = e.max * e.lives / 3; e.lives--; e.flee = 4 - this.help * .8; this.mines.length = 0; this.emit('flee', { s: e.s, u: e.u }); return; }
     if (e.hp <= 0) {
-      e.dead = true; const k = DRONES[e.kind]; this.kills++; this.bonus += k.stars; this.p.pulse = Math.min(1, this.p.pulse + .07 * this.st.charge);
+      e.dead = true; const k = DRONES[e.kind]; this.kills++; this.bonus += k.stars; this.p.pulse = Math.min(1, this.p.pulse + .03 * this.st.charge);
       this.emit('boom', { s: e.s, u: e.u, big: 'BC'.includes(e.kind) ? 2 : 1, stars: k.stars });
       if (e.kind === 'B') { this.bolts.length = this.mines.length = 0; this.beam = null; this.beat = 2.6; this.fight = e.t; this.p.inv = 9; for (const o of this.enemies) if (o.kind === 'p') o.dead = true; this.emit('boss'); }
       if (e.kind === 'C') { this.mines.length = 0; this.caught = this.p.s / this.track.length; this.state = 'done'; this.emit('caught'); this.emit('done'); }
@@ -224,10 +224,10 @@ export class Race {
     const { p, track, st } = this, f = this.g, w = track.waves;
     while (this.wi < w.length && w[this.wi].s < p.s + 340) {
       const q = w[this.wi], k = DRONES[q.kind], big = 'BC'.includes(q.kind);
-      // Ships hold ahead of you, so at most three groups fly at once. A group with no room waits a while, then is dropped.
-      if (!big && new Set(this.enemies.filter(e => e.w !== undefined && e.w !== q.w && !e.off).map(e => e.w)).size >= 3) { if (q.s < p.s - 200 || w.some(x => x.kind === 'B' && x.s < p.s + 340)) { this.wi++; continue; } break; }
+      // Ships hold ahead of you, so at most three groups (four from course 11) fly at once. A group with no room waits a while, then is dropped.
+      if (!big && new Set(this.enemies.filter(e => e.w !== undefined && e.w !== q.w && !e.off).map(e => e.w)).size >= (this.stage.i > 9 ? 4 : 3)) { if (q.s < p.s - 200 || w.some(x => x.kind === 'B' && x.s < p.s + 340)) { this.wi++; continue; } break; }
       this.wi++;
-      const hp = (q.kind === 'B' ? WARDEN[this.stage.line] : q.kind === 'C' ? k.hp + this.stage.i * 10 : k.hp) * ('BC'.includes(q.kind) ? 1 - this.help * .12 : 1);
+      const hp = (q.kind === 'B' ? WARDEN[this.stage.line] : q.kind === 'C' ? k.hp + this.stage.i * 10 : k.hp) * ('BC'.includes(q.kind) ? 1 - this.help * .15 : 1);
       const e = { ...q, s: big ? q.s : Math.max(q.s, p.s + 290 + (q.o || 0)), u0: q.u, hp, max: hp, t: 0, cd: 1.2, flash: 0, h: 1.3 };
       if (q.kind === 'C') { this.raider = e; e.cd = 3; e.lives = 2; }
       if (q.kind === 'B') { this.boss = e; e.type = this.stage.line; e.side = 1; e.open = 0; e.h = 3; for (const o of this.enemies) o.off = true; p.shield = st.shield; this.emit('warn'); }
@@ -248,7 +248,7 @@ export class Race {
       const k = DRONES[e.kind], ds = e.s - p.s;
       let v = k.speed * st.speed; const fly = FLY[e.kind];
       if (fly) {
-        const at = Math.max(0, queue.indexOf(e.w)), hold = fly.hold + (e.o || 0) * .8 + at * 26 - (p.boost > 0 ? 8 : 0);
+        const at = Math.max(0, queue.indexOf(e.w)), hold = fly.hold + (e.o || 0) * .8 + at * 22 - (p.boost > 0 ? 8 : 0);
         if (!at && ds < hold + 12 && p.dead <= 0) e.eng = (e.eng || 0) + dt;
         if (e.eng > fly.stay && !fly.drop) e.off = true;
         v = e.off ? p.v + 75 : e.eng > fly.stay && p.dead <= 0 ? p.v - fly.drop : Math.max(0, p.v + clamp((hold - ds) * .9, -CLOSE, 40));

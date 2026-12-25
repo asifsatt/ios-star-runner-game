@@ -288,8 +288,8 @@ export class Track {
         if (st.i > 8 && r2 < .5) { const c = at[1] - r1 * 8 + (r3 < .5 ? -1 : 1) * 12; this.scalar(s, f); const u = f.round ? wrap(c, f.half) : clamp(c, 4 - f.half, f.half - 4); if (this.sight(s, u) >= V * 1.3) shutters.push({ s, u, hp: 1 }); }
       }
     }
-    for (let s = 480; s < last; s += gap * (st.goal === 'survive' ? .7 : 1) * (330 + rand() * 160) / (Math.max(.4, st.drones) * (1 + st.i * .03))) {
-      const kind = st.mix[rand() * st.mix.length | 0], n = kind === 'd' ? 3 + (rand() * 3 | 0) : kind === 'w' ? 2 : 1;
+    for (let s = 480; s < last; s += gap * (st.goal === 'survive' ? .7 : 1) * (330 + rand() * 160) / (Math.max(.4, st.drones) * (1 + st.i * .05))) {
+      const kind = st.mix[rand() * st.mix.length | 0], big = st.i / 5 | 0, n = kind === 'd' ? 3 + (rand() * 3 | 0) + Math.min(2, big) : kind === 'w' ? 2 + big : kind === 'g' ? 1 + (st.i > 9 ? 1 : 0) + (st.i > 15 ? 1 : 0) : 1 + (st.i > 7 ? 1 : 0);      // groups grow from course 6 on
       const u0 = (rand() - .5) * 14, id = s;
       // Drifters fly in formation: a column, a vee, or a ring round the bore.
       const shape = kind === 'd' ? rand() * 3 | 0 : 3; this.scalar(s, f);
