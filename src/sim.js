@@ -227,7 +227,7 @@ export class Race {
       // Ships hold ahead of you, so at most three groups (four from course 11) fly at once. A group with no room waits a while, then is dropped.
       if (!big && new Set(this.enemies.filter(e => e.w !== undefined && e.w !== q.w && !e.off).map(e => e.w)).size >= (this.stage.i > 9 ? 4 : 3)) { if (q.s < p.s - 200 || w.some(x => x.kind === 'B' && x.s < p.s + 340)) { this.wi++; continue; } break; }
       this.wi++;
-      const hp = (q.kind === 'B' ? WARDEN[this.stage.line] : q.kind === 'C' ? k.hp + this.stage.i * 10 : k.hp) * ('BC'.includes(q.kind) ? 1 - this.help * .15 : 1);
+      const hp = (q.kind === 'B' ? WARDEN[this.stage.line] : q.kind === 'C' ? k.hp + this.stage.i * 10 : k.hp) * (q.kind === 'B' ? 1 - this.help * .15 : q.kind === 'C' ? 1 - this.help * .23 : 1);
       const e = { ...q, s: big ? q.s : Math.max(q.s, p.s + 290 + (q.o || 0)), u0: q.u, hp, max: hp, t: 0, cd: 1.2, flash: 0, h: 1.3 };
       if (q.kind === 'C') { this.raider = e; e.cd = 3; e.lives = 2; }
       if (q.kind === 'B') { this.boss = e; e.type = this.stage.line; e.side = 1; e.open = 0; e.h = 3; for (const o of this.enemies) o.off = true; p.shield = st.shield; this.emit('warn'); }
@@ -256,7 +256,7 @@ export class Race {
       }
       if (e.kind === 'C') {
         // The raider runs a little slower than you until you are on its tail, then matches you.
-        e.flee = Math.max(0, (e.flee || 0) - dt); if (e.flee) v = p.v + 70; else if (ds < 55) v = p.v + (46 - ds) * 1.5; else v = Math.min(k.speed * st.speed, p.v - 18); const want = track.line(e.s) + Math.sin(e.t * .9) * 4.5; e.u += clamp(this.du(want, e.u, f), -1, 1) * 9 * dt;
+        e.flee = Math.max(0, (e.flee || 0) - dt); if (e.flee) v = p.v + 70; else if (ds < 55) v = p.v + (46 - ds) * 1.5; else v = Math.min(k.speed * st.speed, p.v - 15); const want = track.line(e.s) + Math.sin(e.t * 1.3) * 6.5; e.u += clamp(this.du(want, e.u, f), -1, 1) * 14 * dt;
         e.h = f.solid ? 1.3 + f.lift : 5; if (e.s > track.length) { this.fail('away'); return; }
       }
       if (e.kind === 'w') e.u = e.u0 + Math.sin(e.t * 2) * 7;
